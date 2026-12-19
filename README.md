@@ -1,61 +1,61 @@
 # ComfyUI-TchatBonsai
 
-[English](README.en.md) · **Français**
+[Français](README.fr.md) · **English**
 
-Un tchat façon Bonsai directement dans ComfyUI : il parle à n'importe quel serveur local compatible OpenAI (LM Studio, Ollama, llama.cpp), accepte le texte, la voix, les images et les documents, compte les tokens de toute la conversation, et pousse le prompt dans une node qui lance le workflow.
+A Bonsai-style chat right inside ComfyUI: it talks to any local OpenAI-compatible server (LM Studio, Ollama, llama.cpp), accepts text, voice, images and documents, counts the tokens of the whole conversation, and pushes the prompt into a node that runs the workflow.
 
-## Sommaire
+## Contents
 
-- [Fonctionnalités](#fonctionnalités)
-- [Prérequis](#prérequis)
+- [Features](#features)
+- [Requirements](#requirements)
 - [Installation](#installation)
-- [Démarrage rapide](#démarrage-rapide)
-- [Serveur Bonsai](#serveur-bonsai)
-- [Le panneau](#le-panneau)
-- [Images : fond et taille](#images--fond-et-taille)
-- [Audio et détection de silence](#audio-et-détection-de-silence)
-- [Compteur de tokens](#compteur-de-tokens)
-- [Contexte et mémoire](#contexte-et-mémoire)
-- [Déchargement du modèle](#déchargement-du-modèle)
-- [Réglages](#réglages)
-- [Node et workflow](#node-et-workflow)
-- [Accès Internet](#accès-internet)
-- [Fonctionnement](#fonctionnement)
-- [Limites](#limites)
-- [Dépannage](#dépannage)
+- [Quick start](#quick-start)
+- [Bonsai server](#bonsai-server)
+- [The panel](#the-panel)
+- [Images: background and size](#images-background-and-size)
+- [Audio and silence detection](#audio-and-silence-detection)
+- [Token counter](#token-counter)
+- [Context and memory](#context-and-memory)
+- [Unloading the model](#unloading-the-model)
+- [Settings](#settings)
+- [Node and workflow](#node-and-workflow)
+- [Internet access](#internet-access)
+- [How it works](#how-it-works)
+- [Limitations](#limitations)
+- [Troubleshooting](#troubleshooting)
 
-## Fonctionnalités
+## Features
 
-- Panneau de chat flottant branché sur un serveur local compatible OpenAI : LM Studio, Ollama, llama.cpp ou toute autre adresse.
-- Interface en français ou en anglais, réglable dans ⚙ (langue du panneau et de la node).
-- Réponses en streaming, raisonnement repliable, choix du modèle dans le panneau.
-- Entrée vision : bouton 🖼, collage `Ctrl+V` ou glisser-déposer, jusqu'à 6 images par message, redimensionnées à 1280 px de côté maximum.
-- **Sans fond** et **Réduire**, sous la saisie : détourage des images jointes par le BiRefNet de ComfyUI avant l'envoi, et réduction à un budget en mégapixels (0,5 / 0,8 / 1…) pour alléger l'envoi et le pic de VRAM.
-- Documents : bouton ＋ pour joindre des **PDF**, **DOCX** ou fichiers texte (TXT, MD, CSV, JSON…), envoyés au modèle comme contexte.
-- Entrée audio : bouton 🎙, enregistrement du micro et transcription locale (faster-whisper), avec envoi automatique de la transcription.
-- Arrêt automatique de l'enregistrement après 2 secondes de silence, avec un **vumètre** du micro et un **seuil de silence réglable**.
-- Boutons `⧉ Copier`, `✎ Éditer`, `↻ Renvoyer` et `🔁 Répéter` sous chaque message : `Copier` met la demande complète (texte, images et documents joints) dans le presse-papiers pour la recoller telle quelle, `Éditer` remet la demande (texte, images, documents) dans la saisie et retire les échanges suivants pour la corriger, `Renvoyer` rejoue la demande à l'identique, `Répéter` la renvoie dans le chat à chaque fin de run ComfyUI et relance la nouvelle réponse, jusqu'à un clic sur `⏹ Arrêter`.
-- Compteur de tokens **cumulatif** sur toute la conversation, avec le détail contexte / réponses au survol.
-- Bouton ⏹ pour arrêter la réponse en cours ou le workflow lancé.
-- Bouton ⏏ pour **décharger le modèle** de la mémoire, quel que soit le serveur, avec une option de déchargement automatique après chaque réponse.
-- Node **Tchat Bonsai Prompt** : reçoit le prompt du chat et le sort en `STRING`.
-- Bouton `⚡ Run` : écrit le prompt dans la node puis lance le workflow, comme le bouton Run de ComfyUI.
-- Bouton `▶` en haut du panneau : démarre le `.bat` du serveur de modèles réglé dans ⚙, puis recharge la liste des modèles.
-- Lancement automatique du workflow dès que le modèle a terminé sa réponse (actif par défaut, désactivable).
-- Accès Internet : le modèle peut chercher sur le Web et ouvrir des pages pour répondre (désactivé par défaut).
+- Floating chat panel connected to any local OpenAI-compatible server: LM Studio, Ollama, llama.cpp or a custom address.
+- French or English interface, switchable in ⚙ (panel and node).
+- Streaming answers, collapsible reasoning, model picker in the panel.
+- Vision input: 🖼 button, `Ctrl+V` paste or drag and drop, up to 6 images per message, resized to 1280 px on the long side.
+- **No BG** and **Shrink**, under the input: cut-out of added images with ComfyUI's BiRefNet before sending, and resizing to a megapixel budget (0.5 / 0.8 / 1…) to lighten the upload and the VRAM peak.
+- Documents: ＋ button to attach **PDF**, **DOCX** or text files (TXT, MD, CSV, JSON…), sent to the model as context.
+- Audio input: 🎙 button, microphone recording and local transcription (faster-whisper), with automatic sending of the transcription.
+- Automatic stop of the recording after 2 seconds of silence, with a **microphone level meter** and an **adjustable silence threshold**.
+- `⧉ Copy`, `✎ Edit`, `↻ Resend` and `🔁 Repeat run` buttons under every message: `Copy` puts the whole request (text, images and attached documents) on the clipboard so it can be pasted back unchanged, `Edit` puts the request (text, images, documents) back into the input and drops the following exchanges so you can fix it, `Resend` replays the request exactly, and `Repeat run` sends it back into the chat after every finished ComfyUI run and runs the new answer, until you click `⏹ Stop`.
+- Token counter **cumulative over the whole conversation**, with the prompt / answer breakdown on hover.
+- ⏹ button to stop the running answer or the workflow it started.
+- ⏏ button to **unload the model** from memory, whatever the server, with an option to unload it automatically after every answer.
+- **Tchat Bonsai Prompt** node: receives the chat prompt and outputs it as a `STRING`.
+- `⚡ Run` button: writes the prompt into the node, then runs the workflow, exactly like ComfyUI's Run button.
+- `▶` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list.
+- Automatic workflow run as soon as the model finishes answering (on by default, can be turned off).
+- Internet access: the model can search the web and open pages to answer (off by default).
 
-## Prérequis
+## Requirements
 
-- ComfyUI (testé avec la version 0.45).
-- Le serveur Bonsai de ce projet (routeur llama.cpp, lancé par `▶`), ou n'importe quel serveur local compatible OpenAI avec au moins un modèle de chat :
+- ComfyUI (tested with version 0.45).
+- This project's Bonsai server (a llama.cpp router, started by `▶`), or any local OpenAI-compatible server with at least one chat model:
 
-| Serveur | Adresse par défaut | Mise en route |
+| Server | Default address | How to start it |
 |---|---|---|
-| LM Studio | `http://127.0.0.1:1234/v1` | onglet Developer → *Start server* |
+| LM Studio | `http://127.0.0.1:1234/v1` | Developer tab → *Start server* |
 | Ollama | `http://127.0.0.1:11434/v1` | `ollama serve` |
-| llama.cpp | `http://127.0.0.1:9931/v1` | `llama-server -m modele.gguf` (port 8080 sur les anciennes versions, `--port` pour le changer) |
+| llama.cpp | `http://127.0.0.1:9931/v1` | `llama-server -m model.gguf` (port 8080 on older builds, `--port` to change it) |
 
-Ces trois adresses sont proposées en préréglage dans ⚙, et le champ reste librement modifiable : n'importe quel serveur exposant `/chat/completions` fait l'affaire.
+These three addresses are offered as presets in ⚙, and the field stays free-form: any server exposing `/chat/completions` works.
 
 ## Installation
 
@@ -64,229 +64,229 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/Verolelb/ComfyUI-TchatBonsai.git
 ```
 
-Installe la dépendance de transcription dans le Python utilisé par ComfyUI :
+Install the transcription dependency into the Python used by ComfyUI:
 
 ```bash
-# installation portable Windows
+# Windows portable install
 ../../../python_embeded/python.exe -m pip install -r ComfyUI-TchatBonsai/requirements.txt
 
-# installation classique
+# standard install
 pip install -r ComfyUI-TchatBonsai/requirements.txt
 ```
 
-Redémarre ComfyUI : le bouton `💬 Tchat Bonsai` apparaît en bas à droite de l'interface.
+Restart ComfyUI: the `💬 Tchat Bonsai` button appears in the bottom right corner of the interface.
 
-Le modèle Whisper `small` (~480 Mo) est téléchargé automatiquement à la première utilisation du micro ; la taille et la langue se règlent dans ⚙.
+The Whisper `small` model (~480 MB) is downloaded automatically the first time you use the microphone; model size and language are set in ⚙.
 
-Les documents PDF et DOCX sont optionnels et demandent `pypdf` (ou `PyPDF2`) et `python-docx` :
+PDF and DOCX support is optional and needs `pypdf` (or `PyPDF2`) and `python-docx`:
 
 ```bash
 ../../../python_embeded/python.exe -m pip install pypdf python-docx
 ```
 
-## Démarrage rapide
+## Quick start
 
-1. Ouvre le panneau avec `💬 Tchat Bonsai`, clique ▶ : le serveur Bonsai démarre (`launcher/Start_Tchat_Bonsai.bat`), puis la liste des modèles se remplit toute seule.
-2. Choisis un modèle dans la liste déroulante du panneau.
-3. Ajoute la node **Tchat Bonsai Prompt** (clic droit → Add Node → Tchat Bonsai) et relie sa sortie `prompt` à l'entrée `text` d'un CLIP Text Encode.
-4. Écris ton prompt, joins éventuellement images, documents ou dictée, puis envoie : à la fin du streaming, le prompt est écrit dans la node et le workflow est lancé.
+1. Open the panel with `💬 Tchat Bonsai`, click ▶: the Bonsai server starts (`launcher/Start_Tchat_Bonsai.bat`), then the model list fills itself.
+2. Choose a model in the panel's dropdown.
+3. Add the **Tchat Bonsai Prompt** node (right click → Add Node → Tchat Bonsai) and connect its `prompt` output to the `text` input of a CLIP Text Encode.
+4. Type your prompt, optionally attach images, documents or dictate it, then send: when streaming ends the prompt is written into the node and the workflow is started.
 
-Si aucune node **Tchat Bonsai Prompt** n'est présente dans le graphe, elle est créée automatiquement au premier Run.
+If no **Tchat Bonsai Prompt** node exists in the graph, it is created automatically on the first Run.
 
-## Serveur Bonsai
+## Bonsai server
 
-Le bouton `▶` lance `launcher/Start_Tchat_Bonsai.bat`, qui démarre `llama-server` en mode routeur sur `http://127.0.0.1:9931/v1` :
+The `▶` button starts `launcher/Start_Tchat_Bonsai.bat`, which runs `llama-server` in router mode on `http://127.0.0.1:9931/v1`:
 
-- les modèles viennent de `launcher/tchat_bonsai.ini` : chaque section devient un nom dans la liste du panneau, chargé à la demande ;
-- les fichiers `.gguf` sont lus dans `ComfyUI/models/Bonsai`, et la ligne `mmproj` ajoute la vision ;
-- `--models-max 1` garde un seul modèle en mémoire, et ⏏ le décharge puisque le serveur est en mode routeur ;
-- pour un autre dossier de modèles ou une autre version de llama.cpp, change `BIN_DIR` dans le `.bat`, le `.ini`, ou le chemin du `.bat` dans ⚙ (défaut : `launcher/Start_Tchat_Bonsai.bat`) ;
-- le fichier `…-PTQ1_0.gguf` (sans tête MTP) n'est pas dans les presets, car le lanceur active le décodage spéculatif : retire les options `--spec-*` pour l'utiliser.
+- the models come from `launcher/tchat_bonsai.ini`: each section becomes one name in the panel's list, loaded on demand;
+- the `.gguf` files are read from `ComfyUI/models/Bonsai`, and the `mmproj` line adds vision;
+- `--models-max 1` keeps a single model in memory, and ⏏ unloads it because the server is in router mode;
+- for another models folder or another llama.cpp build, change `BIN_DIR` in the `.bat`, the `.ini`, or the `.bat` path in ⚙ (default: `launcher/Start_Tchat_Bonsai.bat`);
+- the `…-PTQ1_0.gguf` file (without the MTP head) is not in the presets, because the launcher turns speculative decoding on: drop the `--spec-*` options to use it.
 
-Le bouton `↻` relit **tout** le dossier : chaque `.gguf` devient une section du `.ini` (nom court, préfixe commun retiré, `-mtp` affiché `(MTP)`), le fichier `mmproj` devient la ligne `mmproj` du modèle, l'ancien `.ini` est gardé en `.bak`, puis le serveur lancé par `▶` est arrêté et relancé pour que la nouvelle liste apparaisse dans le panneau.
+The `↻` button reads the **whole** folder: every `.gguf` becomes one section of the `.ini` (short name, shared prefix removed, `-mtp` shown as `(MTP)`), the `mmproj` file becomes the model's `mmproj` line, the previous `.ini` is kept as `.bak`, then the server started by `▶` is stopped and started again so that the new list shows up in the panel.
 
-### Contexte et mémoire
+### Context and memory
 
-`llama-server` fige son contexte au démarrage : le réglage ⚙ **Contexte du serveur** (64k / 32k / 16k) est enregistré dans `tchat_bonsai/config.json`, passé au `.bat` par la variable d'environnement `TCHAT_BONSAI_CTX`, et appliqué au démarrage suivant (`▶`, ou ⏏ puis ▶ si le serveur tourne déjà). Lancé à la main, le `.bat` prend `65536` et garde le projecteur vision en RAM système (`TCHAT_BONSAI_MMPROJ_OFFLOAD=1`).
+`llama-server` fixes its context when it starts: the ⚙ **Server context** setting (64k / 32k / 16k) is stored in `tchat_bonsai/config.json`, handed to the `.bat` through the `TCHAT_BONSAI_CTX` environment variable, and applied the next time the server starts (`▶`, or ⏏ then ▶ when it is already running). Started by hand, the `.bat` uses `65536` and keeps the vision projector in system RAM (`TCHAT_BONSAI_MMPROJ_OFFLOAD=1`).
 
-Mesures sur une RTX 5060 Ti 16 Go, cache KV en `q8_0`, avec les modèles Bonsai 27B (MTP) :
+Measured on a 16 GB RTX 5060 Ti, `q8_0` KV cache, with the 27B Bonsai (MTP) models:
 
-| Contexte | Cache KV | PTQ1_0 (5,3 Gio de poids) | PQ2_0 (6,4 Gio) |
+| Context | KV cache | PTQ1_0 (5.3 GiB of weights) | PQ2_0 (6.4 GiB) |
 |---|---|---|---|
-| 16 384 (16k) | 693 Mio | ~6,6 Gio | ~7,7 Gio |
-| 32 768 (32k) | 1237 Mio | ~7,2 Gio | ~8,3 Gio |
-| 65 536 (64k) | 2325 Mio | ~8,2 Gio | ~9,3 Gio |
+| 16,384 (16k) | 693 MiB | ~6.6 GiB | ~7.7 GiB |
+| 32,768 (32k) | 1237 MiB | ~7.2 GiB | ~8.3 GiB |
+| 65,536 (64k) | 2325 MiB | ~8.2 GiB | ~9.3 GiB |
 
-Le lanceur est réglé pour cohabiter avec ComfyUI : `-ctk/-ctv q8_0` divise le cache KV par deux (c'est ce qui rend 64k possible) et `-ngl 99` garde le modèle entièrement sur le GPU. Le projecteur vision (0,6 Gio) se règle dans ⚙, case **Garder le projecteur vision en RAM système** : cochée, `--no-mmproj-offload` le laisse en RAM système, les images sont alors analysées par le CPU — c'est plus lent au moment d'en envoyer une — mais les 0,6 Gio vont au contexte ; décochée, il retourne sur le GPU et les images redeviennent rapides, à réserver à 32k ou moins. Sur une carte plus petite, choisis 16k ou 32k dans ⚙. Pour un modèle plus gros que ceux-ci, retire `-ngl 99` et ajoute `-fit on --fit-target 1664` : llama.cpp choisit lui-même le nombre de couches en GPU en gardant la marge libre.
+The launcher is tuned to share the card with ComfyUI: `-ctk/-ctv q8_0` halves the KV cache (that is what makes 64k affordable) and `-ngl 99` keeps the whole model on the GPU. The vision projector (0.6 GiB) is set in ⚙, **Keep the vision projector in system RAM**: checked, `--no-mmproj-offload` leaves it in system RAM and every image is analysed by the CPU — slower when you send one — but the 0.6 GiB goes to the context; unchecked, it goes back on the GPU and images are fast again, best kept for 32k or less. On a smaller card, pick 16k or 32k in ⚙. For a model bigger than these, drop `-ngl 99` and add `-fit on --fit-target 1664`: llama.cpp then chooses the number of GPU layers itself while keeping the margin free.
 
-## Le panneau
+## The panel
 
-| Élément | Rôle |
+| Control | Purpose |
 |---|---|
-| `💬 Tchat Bonsai` | ouvre ou referme le panneau |
-| `▶` | démarre le `.bat` du serveur de modèles (chemin réglé dans ⚙) |
-| `⚙` | réglages (serveur, prompt système, options, transcription) |
-| `＋` | nouvelle conversation : vide l'historique et remet le compteur de tokens à zéro |
-| `🖼` | joint une ou plusieurs images |
-| `＋` dans la barre d'outils | joint un document (PDF, DOCX, texte) |
-| `🎙` | démarre ou arrête l'enregistrement du micro |
-| `🌐` | active ou désactive l'accès Internet du modèle |
-| `↻` | relit le dossier des modèles et réécrit `launcher/tchat_bonsai.ini` |
-| `⏏` | décharge le modèle chargé sur le serveur |
-| `⏹` | arrête la réponse en cours, ou le workflow qui tourne |
-| `⚡ Run` | envoie le texte dans la node et lance le workflow |
-| `Envoyer` | envoie le message au modèle |
+| `💬 Tchat Bonsai` | opens or closes the panel |
+| `▶` | starts the model server's `.bat` (path set in ⚙) |
+| `⚙` | settings (server, system prompt, options, transcription) |
+| `＋` | new conversation: clears the history and resets the token counter |
+| `🖼` | attaches one or more images |
+| `＋` in the toolbar | attaches a document (PDF, DOCX, text) |
+| `🎙` | starts or stops the microphone recording |
+| `🌐` | enables or disables the model's Internet access |
+| `↻` | reads the models folder again and rewrites `launcher/tchat_bonsai.ini` |
+| `⏏` | unloads the model loaded on the server |
+| `⏹` | stops the running answer, or the workflow that is running |
+| `⚡ Run` | sends the text into the node and runs the workflow |
+| `Send` | sends the message to the model |
 
-Le raisonnement éventuel s'affiche dans un bloc repliable au-dessus de la réponse, et un bouton `Copier` accompagne chaque réponse. Sous chacun de tes propres messages, `✎ Éditer` recharge la demande dans la saisie — le message est retiré avec tout ce qui le suivait, à toi de corriger puis d'envoyer — et `↻ Renvoyer` rejoue la demande à l'identique, images et documents compris. Le bouton `⧉ Copier`, placé à côté de `✎ Éditer`, copie la demande entière — texte, images et documents — : recollée dans la saisie avec `Ctrl+V`, elle revient à l'identique ; collée dans un autre logiciel, elle donne le texte et le contenu des documents. Le bouton `🔁 Répéter` met la demande en boucle : dès qu'un run ComfyUI se termine, la demande repart dans le chat comme si tu venais de l'écrire, la réponse du modèle est envoyée aussitôt au workflow, et ainsi de suite ; `⏹ Arrêter`, un run en erreur, un run interrompu ou une réponse vide mettent fin à la répétition.
+Any reasoning appears in a collapsible block above the answer, and every answer has a `Copy` button. Under each of your own messages, `✎ Edit` loads the request back into the input — the message and everything after it are removed, so you can fix it and send again — and `↻ Resend` replays the request exactly, images and documents included. The `⧉ Copy` button next to `✎ Edit` copies the entire request — text, images and documents — so pasting it back with `Ctrl+V` restores it unchanged, and pasting it into another app gives you the text plus the document contents. The `🔁 Repeat run` button turns the request into a loop: every time a ComfyUI run finishes, the request goes back into the chat as if you had just typed it, the model's answer is sent to the workflow straight away, and so on; `⏹ Stop`, a failed run, an interrupted run or an empty answer end the repetition.
 
-## Images : fond et taille
+## Images: background and size
 
-Deux cases, sous la barre de saisie, s'appliquent aux images ajoutées (bouton 🖼, `Ctrl+V` ou glisser-déposer) :
+Two checkboxes, under the input bar, apply to added images (🖼 button, `Ctrl+V` or drag and drop):
 
-| Case | Effet |
+| Checkbox | Effect |
 |---|---|
-| **Sans fond** | retire le fond dès qu'une image est ajoutée, avec le modèle BiRefNet de ComfyUI. Le sujet est détouré puis composé sur blanc, car llama.cpp relit les images en RGB et ignore le canal alpha : sans cela, la zone transparente garderait les couleurs du fond d'origine. |
-| **Réduire** | ramène chaque image au budget indiqué en mégapixels (0,1 à 4, `0,8` par défaut). Modifier la valeur réduit aussitôt les images déjà jointes, et la réduction se fait de toute façon avant le détourage et avant l'envoi. |
+| **No BG** | removes the background as soon as an image is added, with ComfyUI's BiRefNet model. The subject is cut out, then composited on white, because llama.cpp reads pictures as RGB and drops the alpha channel: without that, the transparent area would still carry the original background colours. |
+| **Shrink** | brings every image down to the budget given in megapixels (0.1 to 4, `0.8` by default). Changing the value shrinks the images already attached right away, and the reduction happens before the cut-out and before sending either way. |
 
-Le détourage tourne en local, sur le GPU, dans le serveur de la node (route `POST /tchat_bonsai/remove_background`) :
+The cut-out runs locally, on the GPU, in the node's own server (`POST /tchat_bonsai/remove_background`):
 
-- il demande le modèle `birefnet.safetensors` dans `ComfyUI/models/background_removal/` (téléchargeable depuis ComfyUI, ~444 Mo) ; sans ce fichier, la case n'a aucun effet et le panneau affiche un message ;
-- le modèle est chargé au premier détourage puis **déchargé juste après**, pour ne pas immobiliser sa VRAM pendant que le chat travaille : compte une quinzaine de secondes par image, chargement du modèle compris ;
-- la résolution d'inférence suit la taille de l'image (petit côté, multiple de 32, entre 256 et 1024 px) au lieu du 1024² fixe du modèle, donc une petite image coûte beaucoup moins de VRAM.
+- it needs `birefnet.safetensors` in `ComfyUI/models/background_removal/` (downloadable from ComfyUI, ~444 MB); without that file the checkbox does nothing and the panel says so;
+- the model is loaded for the first cut-out and **unloaded right after**, so its VRAM is not held while the chat works: count about 15 s per image, model loading included;
+- the inference resolution follows the picture (short side, a multiple of 32, between 256 and 1024 px) instead of the model's fixed 1024², so a small image costs much less VRAM.
 
-C'est le seul moment où la node touche au GPU de ComfyUI. Quand un modèle de chat occupe déjà la carte (64k de contexte, par exemple), `0,5 MP` dans **Réduire** garde une marge confortable : largement assez pour qu'un modèle de vision décrive l'image.
+This is the only moment the node touches ComfyUI's GPU. With a chat model already on the card (64k of context, say), `0.5 MP` in **Shrink** keeps a comfortable margin: plenty for a vision model to describe the picture.
 
-## Audio et détection de silence
+## Audio and silence detection
 
-Le bouton 🎙 enregistre le micro, puis le serveur transcrit l'audio localement avec faster-whisper (CPU, `int8`). Le texte est ajouté au champ de saisie ; si l'option **Envoi automatique de la transcription** est active, le message part tout seul, et le workflow suit si le lancement automatique est actif.
+The 🎙 button records the microphone, then the server transcribes the audio locally with faster-whisper (CPU, `int8`). The text is added to the input field; if **Automatic sending of the transcription** is on, the message is sent right away, and the workflow follows when automatic run is on.
 
-**Arrêt sur silence** (désactivé par défaut) : avec l'option cochée, l'enregistrement s'arrête après **2 secondes de silence**, puis la transcription, l'envoi et le workflow s'enchaînent sans toucher au clavier.
+**Stop on silence** (off by default): with the option checked, recording stops after **2 seconds of silence**, then transcription, sending and the workflow follow without touching the keyboard.
 
-Pendant l'enregistrement, un **vumètre** apparaît à côté du chrono :
+While recording, a **level meter** appears next to the timer:
 
-- la barre suit le niveau mesuré et devient **verte** quand tu parles ;
-- un **trait rouge** matérialise le seuil de silence ;
-- le chrono affiche le décompte, par exemple `● 00:03 · silence 1,2/2 s` ;
-- le survol du vumètre donne le niveau courant en dB.
+- the bar follows the measured level and turns **green** while you speak;
+- a **red marker** shows the silence threshold;
+- the timer shows the countdown, for example `● 00:03 · silence 1.2/2 s`;
+- hovering the meter gives the current level in dB.
 
-Le **seuil de silence** se règle dans ⚙ (curseur de **-70 dB à -15 dB**, **-45 dB** par défaut) :
+The **silence threshold** is set in ⚙ (slider from **-70 dB to -15 dB**, **-45 dB** by default):
 
-- le silence n'est jamais détecté, ou le décompte ne démarre pas : **baisse** le seuil ;
-- ça coupe pendant que tu parles, ou le bruit de fond suffit à relancer le décompte : **monte** le seuil.
+- silence is never detected, or the countdown never starts: **lower** the threshold;
+- it cuts while you are speaking, or background noise restarts the countdown: **raise** it.
 
-La détection demande au moins 0,5 s de parole avant de s'armer, et un bruit bref (respiration, clavier) ne remet pas le décompte à zéro : il le ralentit seulement.
+Detection needs at least 0.5 s of speech before it arms, and a short noise (breath, keyboard) no longer resets the countdown: it only slows it down.
 
-## Compteur de tokens
+## Token counter
 
-- Le chiffre affiché est le **cumul de la conversation** : tout le contexte envoyé plus toutes les réponses générées, toutes demandes confondues. Il ne repart pas de zéro à chaque message.
-- Pendant une génération, il progresse en estimation (`≈ 837 tok`), puis se fige sur le total exact quand le serveur annonce son `usage`.
-- L'infobulle donne le détail : « Cumul de la conversation — contexte : 645 · réponses : 192 · 3 demande(s) ». Elle précise « estimation » quand le serveur n'a pas renvoyé d'`usage`.
-- Il est remis à zéro par le bouton ＋ (nouvelle conversation).
+- The displayed number is the **conversation total**: every prompt sent plus every answer generated, across all requests. It does not restart for each message.
+- While generating it grows as an estimate (`≈ 837 tok`), then settles on the exact total once the server reports its `usage`.
+- The tooltip gives the breakdown: "Conversation total — prompt: 645 · answers: 192 · 3 request(s)". It adds "estimate" when the server reported no `usage`.
+- The ＋ button (new conversation) resets it.
 
-## Déchargement du modèle
+## Unloading the model
 
-Le bouton ⏏ interroge le serveur configuré et choisit la bonne méthode selon le backend :
+The ⏏ button queries the configured server and picks the right method per backend:
 
-| Serveur | Méthode utilisée |
+| Server | Method used |
 |---|---|
-| LM Studio 0.4+ | `GET /api/v1/models` pour trouver les instances chargées, puis `POST /api/v1/models/unload` |
-| llama.cpp (mode routeur uniquement) | `POST /models/unload` |
-| Ollama | `POST /api/generate` avec `keep_alive: 0` |
+| LM Studio 0.4+ | `GET /api/v1/models` to find loaded instances, then `POST /api/v1/models/unload` |
+| llama.cpp (router mode only) | `POST /models/unload` |
+| Ollama | `POST /api/generate` with `keep_alive: 0` |
 
-Le panneau affiche le backend et le modèle déchargés, puis rafraîchit la liste des modèles. Un serveur qui n'expose aucune de ces routes reçoit un message explicite (LM Studio 0.4+, Ollama, ou llama.cpp en mode routeur sont nécessaires).
+The panel shows the backend and the unloaded model, then refreshes the model list. A server exposing none of these routes gets an explicit message (LM Studio 0.4+, Ollama, or llama.cpp in router mode are required).
 
-Un `llama-server` lancé avec un modèle en `-m` n'a **aucune** route de déchargement : le modèle est le processus lui-même. Tchat Bonsai reconnaît ce cas (`GET /props` répond alors avec `model_path`) et le dit, au lieu du message générique. Pour retrouver le bouton ⏏, relance-le en mode routeur (sans `-m`, avec `--models-dir <dossier>` ou `--models-preset <fichier.ini>`) ; l'id du modèle devient alors son nom de fichier, à re-sélectionner une fois dans le panneau. Sinon, `--sleep-idle-seconds 600` libère le modèle après inactivité, dans les deux modes.
+A `llama-server` started with a model via `-m` has **no** unload route: the model is the process itself. Tchat Bonsai detects that case (`GET /props` then answers with `model_path`) and says so instead of the generic message. To get the ⏏ button back, restart it in router mode (no `-m`, with `--models-dir <folder>` or `--models-preset <file.ini>`); the model id then becomes its file name, to be picked once again in the panel. Failing that, `--sleep-idle-seconds 600` frees the model after idling, in both modes.
 
-L'option **Décharger automatiquement le modèle après chaque réponse** fait la même chose sans clic, après chaque réponse du modèle et après chaque `⚡ Run` : le GPU est rendu à ComfyUI tout de suite, au prix d'un rechargement du modèle au message suivant.
+The **Unload the model automatically after each answer** option does the same without a click, after every answer and after every `⚡ Run`: the GPU goes back to ComfyUI immediately, at the cost of reloading the model on the next message.
 
-## Réglages
+## Settings
 
-Le bouton ⚙ du panneau permet de modifier :
+The ⚙ button in the panel lets you change:
 
-| Réglage | Défaut | Rôle |
+| Setting | Default | Purpose |
 |---|---|---|
-| Langue de l'interface | français | panneau et messages de la node |
-| Adresse prédéfinie | — | LM Studio / Ollama / llama.cpp / personnalisée |
-| Serveur (OpenAI compatible) | `http://127.0.0.1:1234/v1` | adresse libre, `/chat/completions` ajouté si besoin |
-| Dossier des modèles | `ComfyUI/models/Bonsai` | dossier lu par `↻` pour réécrire le `.ini` |
-| Démarrage du serveur (.bat) | `launcher/Start_Tchat_Bonsai.bat` | chemin du `.bat` lancé par `▶` ; un chemin relatif part du dossier ComfyUI |
-| Prompt système | prompt Tchat Bonsai | jusqu'à **128 000 caractères** |
-| Température | `0.8` | créativité du modèle |
-| Tokens maximum par réponse | `8192` | longueur maximale d'une réponse, de 256 à 32768 |
-| Contexte du serveur | `65536` (64k) | 64k / 32k / 16k ; appliqué au prochain démarrage du serveur |
-| Garder le projecteur vision en RAM système | activé | `--no-mmproj-offload` : libère 0,6 Gio de VRAM, mais les images passent par le CPU ; appliqué au prochain démarrage du serveur |
-| Lancer automatiquement le workflow après la réponse | activé | enchaîne le Run après le streaming |
-| Envoi automatique de la transcription après le micro | activé | envoie le texte dicté sans clic |
-| Arrêter l'enregistrement après 2 s de silence | désactivé | coupe le micro tout seul |
-| Seuil de silence | `-45 dB` | de `-70 dB` à `-15 dB` |
-| Décharger automatiquement le modèle après chaque réponse | désactivé | libère la mémoire GPU |
-| Accès Internet (recherche web + ouverture d'URL) | désactivé | outils web côté serveur |
-| Modèle de transcription audio | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
-| Langue de la transcription | français | français, anglais, détection auto, espagnol, allemand, italien |
+| Interface language | French | panel and node messages |
+| Preset address | — | LM Studio / Ollama / llama.cpp / custom |
+| Server (OpenAI compatible) | `http://127.0.0.1:1234/v1` | free-form, `/chat/completions` appended when missing |
+| Models folder | `ComfyUI/models/Bonsai` | folder read by `↻` to rewrite the `.ini` |
+| Server start (.bat) | `launcher/Start_Tchat_Bonsai.bat` | path of the `.bat` launched by `▶`; a relative path starts from the ComfyUI folder |
+| System prompt | Tchat Bonsai prompt | up to **128,000 characters** |
+| Temperature | `0.8` | model creativity |
+| Maximum tokens per answer | `8192` | longest answer allowed, from 256 to 32768 |
+| Server context | `65536` (64k) | 64k / 32k / 16k; applied the next time the server starts |
+| Keep the vision projector in system RAM | on | `--no-mmproj-offload`: frees 0.6 GiB of VRAM, but images run on the CPU; applied the next time the server starts |
+| Run the workflow automatically after the answer | on | queues the Run after streaming |
+| Automatic sending of the audio transcription after the microphone | on | sends the dictated text without a click |
+| Stop recording after 2 s of silence | off | stops the microphone on its own |
+| Silence threshold | `-45 dB` | from `-70 dB` to `-15 dB` |
+| Unload the model automatically after each answer | off | frees GPU memory |
+| Internet access (web search + URL opening) | off | server-side web tools |
+| Audio transcription model | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
+| Transcription language | French | French, English, auto-detect, Spanish, German, Italian |
 
-Les réglages sont enregistrés dans `tchat_bonsai/config.json`, dans le dossier `user` de ComfyUI. Le modèle choisi y est également stocké, mais il se sélectionne dans la liste du panneau : c'est celui qui part vraiment au serveur, et un modèle enregistré qui a disparu du serveur est remplacé par le premier disponible, ce choix étant enregistré aussi.
+Settings are saved in `tchat_bonsai/config.json` inside ComfyUI's user directory. The chosen model is stored there too, but it is picked from the panel's list: it is the one really sent to the server, and a saved model that left the server is replaced by the first available one, that choice being saved as well.
 
-Le bouton `▶` lance le `.bat` réglé dans ⚙ : le serveur vérifie que le fichier existe et le démarre dans sa propre fenêtre, puis le panneau recharge la liste des modèles deux secondes plus tard. Un `.bat` déjà lancé par ce bouton n'est pas relancé.
+The `▶` button starts the `.bat` set in ⚙: the server checks that the file exists, starts it in its own window, and the panel reloads the model list two seconds later. A `.bat` already started by that button is not started twice.
 
-Le prompt système se garde sous un nom : saisis le nom à côté du champ, clique 💾, puis retrouve-le dans la liste juste en dessous pour le recharger (`Charger`) ou le supprimer (🗑). Ces prompts nommés sont conservés dans `tchat_bonsai/prompts.json`.
+A system prompt can be kept under a name: type the name next to the field, click 💾, then pick it in the list just below to load it (`Load`) or delete it (🗑). Those named prompts live in `tchat_bonsai/prompts.json`.
 
-Ce choix est aussi accessible en haut du panneau : la liste à droite du modèle recharge un prompt nommé d'un seul clic et l'enregistre immédiatement, sans passer par ⚙. Elle affiche « Prompt personnalisé » quand le prompt en cours ne vient d'aucun nom enregistré.
+That choice is also available at the top of the panel: the list on the right of the model reloads a named prompt in one click and saves it straight away, without opening ⚙. It shows “Custom prompt” when the current prompt does not come from a saved name.
 
-Une valeur déjà enregistrée n'est jamais écrasée : venant d'une version antérieure, le champ des tokens peut encore afficher `4096`, c'est à toi de le relever. Une valeur supérieure à la fenêtre de contexte du modèle fait répondre une erreur au serveur.
+A value that is already saved is never overwritten: coming from an earlier version, the token field may still show `4096`, and raising it is up to you. A value above the model's context window makes the server return an error.
 
-**Après une mise à jour du dépôt, redémarre ComfyUI** : le serveur Python doit relire `tchat_bonsai_server.py` pour accepter les nouveaux réglages. Un simple rafraîchissement de page ne suffit que pour l'interface.
+**After updating the repository, restart ComfyUI**: the Python server has to reload `tchat_bonsai_server.py` to accept the new settings. Refreshing the page only reloads the interface.
 
-## Node et workflow
+## Node and workflow
 
-- La node **Tchat Bonsai Prompt** (catégorie `Tchat Bonsai`) expose une entrée `prompt` multiligne et une sortie `STRING` nommée `prompt`.
-- `⚡ Run` écrit le prompt dans la node, puis met le workflow en file comme le bouton Run de ComfyUI.
-- Avec le lancement automatique, la même chose se produit dès la fin du streaming, sans clic.
-- `⏹` coupe la génération en cours ; utilisé alors que rien n'est en génération, il interrompt le workflow en train de tourner.
+- The **Tchat Bonsai Prompt** node (category `Tchat Bonsai`) exposes a multiline `prompt` input and a `STRING` output named `prompt`.
+- `⚡ Run` writes the prompt into the node, then queues the workflow like ComfyUI's Run button.
+- With automatic run on, the same happens at the end of streaming, without a click.
+- `⏹` stops the current generation; used while nothing is generating, it interrupts the running workflow.
 
-## Accès Internet
+## Internet access
 
-Quand 🌐 est actif (bouton du panneau ou réglage ⚙), le serveur donne au modèle deux outils :
+When 🌐 is on (panel button or ⚙ setting), the server gives the model two tools:
 
-- `web_search` : recherche Bing sans clé d'API, avec repli DuckDuckGo ;
-- `open_url` : lecture du texte d'une page, pour aller au-delà d'un extrait.
+- `web_search`: Bing search without an API key, with a DuckDuckGo fallback;
+- `open_url`: reads the text of a page, to go beyond a snippet.
 
-Le serveur exécute la boucle d'appels d'outils (3 tours maximum, puis réponse forcée en texte) et additionne les tokens de tous les tours. Les adresses locales et privées sont refusées, pour éviter qu'un modèle aille interroger le réseau interne.
+The server runs the tool-calling loop (3 rounds maximum, then a forced text answer) and sums the tokens of every round. Local and private addresses are rejected, so a model cannot reach the internal network.
 
-## Fonctionnement
+## How it works
 
-- `nodes.py` : node `TchatBonsaiPrompt` (sortie `STRING`).
-- `tchat_bonsai_server.py` : routes `/tchat_bonsai/config`, `/tchat_bonsai/prompts` (prompts système nommés), `/tchat_bonsai/chat` (proxy streaming vers le serveur configuré), `/tchat_bonsai/transcribe` (Whisper local), `/tchat_bonsai/document` (lecture PDF / DOCX / texte), `/tchat_bonsai/launch` (démarrage du `.bat` réglé), `/tchat_bonsai/unload` (libération du modèle) et `/tchat_bonsai/remove_background` (détourage BiRefNet des images jointes).
-- `web/tchat_bonsai.js` et `web/tchat_bonsai.css` : panneau de chat, enregistrement audio, vumètre et détection de silence, pièces jointes, compteur cumulatif et déclenchement du workflow.
-- Le micro est envoyé en WAV mono 16 kHz ; le serveur ramène l'audio à ce format avant la transcription.
-- Le compteur lit le champ `usage` du serveur (`stream_options: {include_usage: true}`) ; sans `usage`, une estimation est utilisée.
+- `nodes.py`: the `TchatBonsaiPrompt` node (`STRING` output).
+- `tchat_bonsai_server.py`: `/tchat_bonsai/config`, `/tchat_bonsai/prompts` (named system prompts), `/tchat_bonsai/chat` (streaming proxy to the configured server), `/tchat_bonsai/transcribe` (local Whisper), `/tchat_bonsai/document` (PDF / DOCX / text extraction), `/tchat_bonsai/launch` (starting the configured `.bat`), `/tchat_bonsai/unload` (model freeing) and `/tchat_bonsai/remove_background` (BiRefNet cut-out of added images) routes.
+- `web/tchat_bonsai.js` and `web/tchat_bonsai.css`: chat panel, audio recording, level meter and silence detection, attachments, cumulative counter and workflow triggering.
+- The microphone is sent as 16 kHz mono WAV; the server converts the audio back to that format before transcribing.
+- The counter reads the server's `usage` field (`stream_options: {include_usage: true}`); without `usage`, an estimate is used.
 
-## Limites
+## Limitations
 
-- La transcription démarre après l'arrêt de l'enregistrement : pas de transcription mot-à-mot en temps réel.
-- La transcription tourne sur le CPU en `int8` ; le modèle `small` reste rapide, `medium` et `large-v3` sont nettement plus lents.
-- Les PDF demandent `pypdf` ou `PyPDF2`, les DOCX demandent `python-docx` : sans ces modules, ces formats sont refusés (les fichiers texte passent toujours).
-- Documents limités à 3 par message, 20 Mo et 60 000 caractères chacun ; audio limité à 30 Mo par enregistrement.
-- L'historique de conversation n'est pas conservé entre deux rechargements de page (le compteur repart donc de zéro).
-- Le compteur dépend de l'`usage` renvoyé par le serveur ; sinon il s'agit d'une estimation (~3,8 caractères par token).
-- Le déchargement n'est possible que si le serveur l'expose : un `llama-server` lancé avec un modèle unique (`-m`, sans mode routeur) ne propose pas `/models/unload` ; le panneau le signale et indique comment le relancer.
-- La recherche web passe par Bing (repli DuckDuckGo), sans clé d'API : les résultats varient selon la disponibilité des moteurs.
-- La détection de silence dépend du micro et du bruit ambiant : elle se règle au cas par cas avec le seuil.
-- Le détourage recharge BiRefNet à chaque image (~15 s par image) : c'est le prix pour ne pas garder sa VRAM entre deux images.
+- Transcription starts after recording stops: no real-time word-by-word transcription.
+- Transcription runs on the CPU in `int8`; `small` stays fast, `medium` and `large-v3` are much slower.
+- PDFs require `pypdf` or `PyPDF2`, DOCX requires `python-docx`: without them those formats are refused (text files always work).
+- Documents are limited to 3 per message, 20 MB and 60,000 characters each; audio is limited to 30 MB per recording.
+- Conversation history is not kept between two page reloads (so the counter starts over).
+- The token counter depends on the `usage` reported by the server; otherwise it is an estimate (~3.8 characters per token).
+- Unloading only works when the server exposes it: a `llama-server` started with a single model (`-m`, no router mode) has no `/models/unload`; the panel reports it and says how to restart it.
+- Web search goes through Bing (DuckDuckGo fallback) without an API key: results vary with the availability of those engines.
+- Silence detection depends on the microphone and the room noise: tune it with the threshold.
+- The cut-out reloads BiRefNet for every image (~15 s per image): that is the price for not holding its VRAM between two pictures.
 
-## Dépannage
+## Troubleshooting
 
-| Symptôme | Piste |
+| Symptom | What to check |
 |---|---|
-| Aucun modèle dans la liste | clique ▶ pour démarrer le serveur, ou vérifie l'adresse et le port (9931 par défaut) |
-| « Serveur injoignable » | vérifie le port dans ⚙ : le routeur Bonsai écoute sur 9931 |
-| Une nouvelle case à cocher ne reste pas cochée | redémarre ComfyUI : le serveur n'a pas encore rechargé les nouveaux réglages |
-| Le silence n'est jamais détecté | baisse le seuil, et vérifie que la barre du vumètre monte quand tu parles |
-| L'enregistrement coupe pendant la phrase | monte le seuil de silence |
-| Le premier enregistrement est long | le modèle Whisper `small` se télécharge à la première utilisation |
-| PDF ou DOCX refusé | installe `pypdf` et `python-docx` |
-| « Sans fond » ne change rien | vérifie que `ComfyUI/models/background_removal/birefnet.safetensors` existe : sans ce fichier, la case n'a aucun effet |
-| Pic de VRAM pendant le détourage | baisse **Réduire** (0,5 MP) : la résolution d'inférence suit la taille de l'image |
-| Déchargement impossible (llama.cpp) | le serveur tourne avec un seul modèle : relance-le sans `-m`, avec `--models-dir` ou `--models-preset` |
-| La réponse est coupée en plein milieu | augmente **Tokens maximum par réponse** dans ⚙ |
-| Recherche web sans résultat | réessaie plus tard : les moteurs interrogés sont publics et sans clé |
-| `▶` ne démarre rien | renseigne le chemin du `.bat` dans ⚙ : il doit finir par `.bat`, `.cmd` ou `.exe` |
+| No model in the list | click ▶ to start the server, or check the address and port (9931 by default) |
+| "Server unreachable" | check the port in ⚙: the Bonsai router listens on 9931 |
+| A new checkbox does not stay checked | restart ComfyUI: the server has not reloaded the new settings yet |
+| Silence is never detected | lower the threshold, and check that the meter bar rises when you speak |
+| Recording cuts in the middle of a sentence | raise the silence threshold |
+| The first recording is slow | the Whisper `small` model is downloading on first use |
+| PDF or DOCX refused | install `pypdf` and `python-docx` |
+| **No BG** does nothing | check that `ComfyUI/models/background_removal/birefnet.safetensors` exists: without it the checkbox has no effect |
+| VRAM peak during the cut-out | lower **Shrink** (0.5 MP): the inference resolution follows the picture |
+| Unloading fails (llama.cpp) | the server runs a single model: restart it without `-m`, with `--models-dir` or `--models-preset` |
+| The answer is cut off mid-sentence | raise **Maximum tokens per answer** in ⚙ |
+| Web search returns nothing | try again later: the queried engines are public and keyless |
+| `▶` starts nothing | set the `.bat` path in ⚙: it must end with `.bat`, `.cmd` or `.exe` |
