@@ -716,7 +716,7 @@ _UI_TEXT = {
         "download_invalid": "Aucun fichier .gguf valide à télécharger.",
         "download_failed": "Téléchargement impossible : {error}",
         "launch_no_llama": (
-            "llama.cpp n'est pas installé dans launcher/llama-prism : clique sur « Installer llama.cpp » "
+            "llama.cpp PrismML n'est pas installé dans launcher/llama-prism : clique sur « Installer llama.cpp PrismML » "
             "dans l'écran Premiers pas (bouton Télécharger un modèle)."
         ),
         "llama_install_failed": "Installation de llama.cpp impossible : {error}",
@@ -778,7 +778,7 @@ _UI_TEXT = {
         "download_invalid": "No valid .gguf file to download.",
         "download_failed": "Download failed: {error}",
         "launch_no_llama": (
-            "llama.cpp is not installed in launcher/llama-prism: click \"Install llama.cpp\" "
+            "llama.cpp PrismML is not installed in launcher/llama-prism: click \"Install llama.cpp PrismML\" "
             "in the First steps screen (Download a model button)."
         ),
         "llama_install_failed": "Could not install llama.cpp: {error}",
@@ -2337,12 +2337,16 @@ def _download_worker(jobs, token, folder):
 
 
 _LLAMA_DIR = os.path.join(_NODE_DIR, "launcher", "llama-prism")
+# PrismML fork of llama.cpp: the only runtime for Bonsai PQ2_0 / PTQ1_0 and its MTP draft head.
 _LLAMA_BUILDS = {
-    "cuda": ("bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"),
-    "vulkan": ("bin-win-vulkan-x64.zip",),
-    "cpu": ("bin-win-cpu-x64.zip",),
+    "cuda": (
+        ("llama-prism-", "-bin-win-cuda-12.4-x64.zip"),
+        ("cudart-", "cudart-llama-bin-win-cuda-12.4-x64.zip"),
+    ),
+    "vulkan": (("llama-prism-", "-bin-win-vulkan-x64.zip"),),
+    "cpu": (("llama-prism-", "-bin-win-cpu-x64.zip"),),
 }
-_LLAMA_RELEASES = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10"
+_LLAMA_RELEASES = "https://api.github.com/repos/PrismML-Eng/llama.cpp/releases?per_page=10"
 
 
 def _llama_server_path():
@@ -2360,7 +2364,7 @@ def _llama_default_build(config):
 
 
 def _llama_release_assets(build):
-    """Newest llama.cpp release that holds the Windows zip files for this build."""
+    """Newest PrismML llama.cpp release that holds the Windows zip files for this build."""
     suffixes = _LLAMA_BUILDS.get(build) or _LLAMA_BUILDS["cpu"]
     request = urllib.request.Request(
         _LLAMA_RELEASES,
@@ -2377,12 +2381,12 @@ def _llama_release_assets(build):
             if isinstance(asset, dict)
         }
         picked = []
-        for suffix in suffixes:
+        for prefix, suffix in suffixes:
             match = next(
                 (
                     asset
                     for name, asset in assets.items()
-                    if name.startswith(("llama-", "cudart-")) and name.endswith(suffix)
+                    if name.startswith(prefix) and name.endswith(suffix)
                 ),
                 None,
             )
@@ -2418,7 +2422,7 @@ def _unpack_zip(archive_path, dest):
 
 
 def _llama_install_worker(build):
-    """Download llama.cpp for Windows and extract it into launcher/llama-prism."""
+    """Download llama.cpp PrismML for Windows and extract it into launcher/llama-prism."""
     temp = tempfile.mkdtemp(prefix="tchat_comfy_llama_")
     try:
         tag, assets = _llama_release_assets(build)
@@ -2474,7 +2478,7 @@ def _llama_install_worker(build):
 
 @routes.post("/tchat_comfy/llama/install")
 async def tchat_comfy_llama_install(request):
-    """Install llama.cpp (Windows zip from GitHub) into launcher/llama-prism."""
+    """Install llama.cpp PrismML (Windows zip from GitHub) into launcher/llama-prism."""
     config = load_config()
     if os.name != "nt":
         return web.json_response({"error": _ui_text("llama_windows_only", config)}, status=400)

@@ -91,7 +91,7 @@ Les documents PDF et DOCX sont optionnels et demandent `pypdf` (ou `PyPDF2`) et 
 Tant qu'aucun fichier `.gguf` n'est présent dans le dossier des modèles, le panneau ouvre l'écran **Premiers pas** :
 
 - la langue de l'interface, **anglais** par défaut : clique **Français** pour changer, le choix est enregistré tout de suite ;
-- **llama.cpp**, le serveur de modèles : si `launcher/llama-prism/llama-server.exe` manque, cette section l'installe depuis la dernière version llama.cpp sur GitHub dans `launcher/llama-prism`, dans la version choisie : **CUDA 12.4 (NVIDIA)**, **Vulkan (AMD, Intel, autre)** ou **CPU** ; sans lui, `Start Server` ne peut pas démarrer ;
+- **llama.cpp PrismML**, le serveur de modèles : le fork PrismML de llama.cpp, le seul qui fait tourner Bonsai `PQ2_0`, `PTQ1_0` et le décodage MTP (llama.cpp officiel ne lit que `Q2_0`). Si `launcher/llama-prism/llama-server.exe` manque, cette section l'installe depuis la dernière version de `PrismML-Eng/llama.cpp` dans `launcher/llama-prism`, dans la version choisie : **CUDA 12.4 (NVIDIA)**, **Vulkan (AMD, Intel, autre)** ou **CPU** ; sans lui, `Start Server` ne peut pas démarrer ;
 - carte détectée et VRAM, pour recommander le bon poids ;
 - **Bonsai 27B** (analyse d'image) en version **Normal** ou **Heretic**, avec son `mmproj` Q8_0, au choix : `PTQ1_0` (le plus léger, ~6,9 Go avec le projecteur), `PQ2_0` (~8,1 Go) ou `Q2_0` (~8,5 Go) ; le poids conseillé pour la carte est marqué d'une étoile ;
 - en option, **Gemma 4 E4B** (analyse vidéo et audio) en version **Normal** ou **Heretic**, avec son `mmproj` BF16 (~6,0 ou ~6,3 Go) ; il est réglé ensuite comme modèle audio/vidéo ;
