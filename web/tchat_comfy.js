@@ -109,6 +109,17 @@ const I18N = {
     setupHfDownload: "Télécharger la sélection",
     setupOpenBtn: "⬇ Télécharger un modèle…",
     setupLoadFailed: "Réglages de modèles indisponibles : {0}",
+    setupLlamaTitle: "Serveur de modèles (llama.cpp)",
+    setupLlamaMissing: "llama.cpp n'est pas installé. Sans lui, « Start Server » ne peut pas démarrer : installe-le ici.",
+    setupLlamaInstalled: "llama.cpp est installé.",
+    setupLlamaBuild: "Version de llama.cpp",
+    setupLlamaBuildCuda: "CUDA 12.4 (NVIDIA)",
+    setupLlamaBuildVulkan: "Vulkan (AMD, Intel, autre)",
+    setupLlamaBuildCpu: "CPU (sans GPU)",
+    setupLlamaInstall: "Installer llama.cpp",
+    setupLlamaInstalling: "Installation de llama.cpp…",
+    serverNoAnswer:
+      "Le serveur a été lancé mais ne répond pas encore. Regarde la fenêtre « Serveur LLM » : un message d'erreur y est peut-être affiché.",
     maxImagesLabel: "Images maximum par message",
     maxDocumentsLabel: "Documents maximum par message",
     maxDocumentsHint: "Chaque document reste limité à 20 Mo et 60 000 caractères.",
@@ -388,6 +399,17 @@ const I18N = {
     setupHfDownload: "Download the selection",
     setupOpenBtn: "⬇ Download a model…",
     setupLoadFailed: "Model setup unavailable: {0}",
+    setupLlamaTitle: "Model server (llama.cpp)",
+    setupLlamaMissing: "llama.cpp is not installed. Without it, Start Server cannot run: install it here.",
+    setupLlamaInstalled: "llama.cpp is installed.",
+    setupLlamaBuild: "llama.cpp build",
+    setupLlamaBuildCuda: "CUDA 12.4 (NVIDIA)",
+    setupLlamaBuildVulkan: "Vulkan (AMD, Intel, other)",
+    setupLlamaBuildCpu: "CPU (no GPU)",
+    setupLlamaInstall: "Install llama.cpp",
+    setupLlamaInstalling: "Installing llama.cpp…",
+    serverNoAnswer:
+      "The server was started but does not answer yet. Check the « Serveur LLM » window: an error message may be shown there.",
     maxImagesLabel: "Maximum images per message",
     maxDocumentsLabel: "Maximum documents per message",
     maxDocumentsHint: "Each document stays limited to 20 MB and 60,000 characters.",
@@ -659,10 +681,11 @@ const state = {
   setupFiles: [],
   setupPoll: null,
   setupChecked: false,
+  setupJob: "",
 };
 
 function language() {
-  return state.config?.language === "en" ? "en" : "fr";
+  return state.config?.language === "fr" ? "fr" : "en";
 }
 
 function t(key, ...values) {
@@ -915,6 +938,26 @@ function buildPanel() {
       </div>
     </div>
     <div id="tchat_comfy-setup" class="tchat_comfy-hidden">
+      <label>
+        <span data-i18n="interfaceLanguage">Interface language</span>
+        <select id="tchat_comfy-setup-lang">
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+      </label>
+      <div class="tchat_comfy-settings-title" data-i18n="setupLlamaTitle">Model server (llama.cpp)</div>
+      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-llama"></div>
+      <label id="tchat_comfy-setup-llama-box">
+        <span data-i18n="setupLlamaBuild">llama.cpp build</span>
+        <select id="tchat_comfy-setup-llama-build">
+          <option value="cuda" data-i18n="setupLlamaBuildCuda">CUDA 12.4 (NVIDIA)</option>
+          <option value="vulkan" data-i18n="setupLlamaBuildVulkan">Vulkan (AMD, Intel, other)</option>
+          <option value="cpu" data-i18n="setupLlamaBuildCpu">CPU (no GPU)</option>
+        </select>
+      </label>
+      <div class="tchat_comfy-settings-actions" id="tchat_comfy-setup-llama-actions">
+        <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-setup-llama-install" data-i18n="setupLlamaInstall">Install llama.cpp</button>
+      </div>
       <div class="tchat_comfy-settings-title" data-i18n="setupTitle">Premiers pas : aucun modèle trouvé</div>
       <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-gpu"></div>
       <label>
@@ -940,6 +983,7 @@ function buildPanel() {
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-setup-close" data-i18n="close">Fermer</button>
       </div>
       <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-progress"></div>
+      <div class="tchat_comfy-progress tchat_comfy-hidden" id="tchat_comfy-setup-bar"><div class="tchat_comfy-progress-fill" id="tchat_comfy-setup-bar-fill"></div></div>
       <div class="tchat_comfy-settings-title" data-i18n="setupHfTitle">Ou depuis une adresse Hugging Face</div>
       <label>
         <span data-i18n="setupHfRepo">Dépôt Hugging Face (owner/repo ou lien)</span>
@@ -1179,6 +1223,11 @@ function bindEvents() {
   document.getElementById("tchat_comfy-setup-download").addEventListener("click", setupDownloadOffers);
   document.getElementById("tchat_comfy-setup-list").addEventListener("click", setupListHfFiles);
   document.getElementById("tchat_comfy-setup-hf-download").addEventListener("click", setupDownloadHf);
+  document.getElementById("tchat_comfy-setup-lang").addEventListener("change", changeSetupLanguage);
+  document.getElementById("tchat_comfy-setup-llama-install").addEventListener("click", setupInstallLlama);
+  document.getElementById("tchat_comfy-setup-llama-build").addEventListener("change", (event) => {
+    event.target.dataset.touched = "1";
+  });
   document.getElementById("tchat_comfy-cfg-silence").addEventListener("input", syncSilenceThresholdLabel);
   els.uiLanguage.addEventListener("change", changeLanguage);
   els.preset.addEventListener("change", () => {
@@ -1871,6 +1920,17 @@ function renderSetup() {
         ? t("setupGpu", data.gpu, (data.vram_mb / 1024).toFixed(1).replace(".", language() === "fr" ? "," : "."))
         : t("setupNoGpu");
   }
+  const langSelect = document.getElementById("tchat_comfy-setup-lang");
+  if (langSelect) langSelect.value = language();
+  const llama = data.llama || { installed: true, build: "cpu" };
+  const llamaLine = document.getElementById("tchat_comfy-setup-llama");
+  if (llamaLine) llamaLine.textContent = llama.installed ? t("setupLlamaInstalled") : t("setupLlamaMissing");
+  document.getElementById("tchat_comfy-setup-llama-box").classList.toggle("tchat_comfy-hidden", !!llama.installed);
+  document.getElementById("tchat_comfy-setup-llama-actions").classList.toggle("tchat_comfy-hidden", !!llama.installed);
+  const llamaBuild = document.getElementById("tchat_comfy-setup-llama-build");
+  if (llamaBuild && !llamaBuild.dataset.touched) llamaBuild.value = llama.build || "cpu";
+  const llamaButton = document.getElementById("tchat_comfy-setup-llama-install");
+  if (llamaButton) llamaButton.disabled = !!state.setupJob;
   const bonsai = document.getElementById("tchat_comfy-setup-bonsai");
   const gemma = document.getElementById("tchat_comfy-setup-gemma");
   const previousBonsai = bonsai.value;
@@ -1971,9 +2031,11 @@ async function startDownload(jobs, token) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || response.statusText);
     if (token && state.config) state.config.hf_token = token;
+    state.setupJob = "models";
     setStatus(t("setupDownloading"));
     startSetupPolling();
   } catch (error) {
+    state.setupJob = "";
     offerButton.disabled = false;
     hfButton.disabled = false;
     toast("error", t("setupDownloadFailed", error.message || error));
@@ -1985,15 +2047,58 @@ async function setupDownloadOffers() {
   await startDownload(setupSelectedJobs(), token);
 }
 
+async function changeSetupLanguage() {
+  const select = document.getElementById("tchat_comfy-setup-lang");
+  if (!state.config || !select) return;
+  const value = select.value === "fr" ? "fr" : "en";
+  state.config.language = value;
+  applyLanguage();
+  renderSetup();
+  await saveConfig({ language: value });
+}
+
+async function setupInstallLlama() {
+  if (!state.config) return;
+  const select = document.getElementById("tchat_comfy-setup-llama-build");
+  const button = document.getElementById("tchat_comfy-setup-llama-install");
+  button.disabled = true;
+  state.setupJob = "llama";
+  try {
+    const response = await api.fetchApi("/tchat_comfy/llama/install", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ build: select ? select.value : "cpu" }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    setStatus(t("setupLlamaInstalling"));
+    startSetupPolling();
+  } catch (error) {
+    state.setupJob = "";
+    button.disabled = false;
+    toast("error", t("setupDownloadFailed", error.message || error));
+  }
+}
+
+function updateSetupBar(percent, visible) {
+  const bar = document.getElementById("tchat_comfy-setup-bar");
+  const fill = document.getElementById("tchat_comfy-setup-bar-fill");
+  if (!bar || !fill) return;
+  bar.classList.toggle("tchat_comfy-hidden", !visible);
+  fill.style.width = `${Math.max(0, Math.min(100, percent || 0))}%`;
+}
+
 function updateSetupProgress(download) {
   const box = document.getElementById("tchat_comfy-setup-progress");
   if (!box) return;
   if (!download) {
     box.textContent = "";
+    updateSetupBar(0, false);
     return;
   }
   if (download.error) {
-    box.textContent = t("setupDownloadError", download.error);
+    box.textContent = download.error;
+    updateSetupBar(0, false);
     return;
   }
   if (download.active) {
@@ -2008,8 +2113,10 @@ function updateSetupProgress(download) {
       sizeLabel(download.total_done),
       sizeLabel(download.total_size)
     );
+    updateSetupBar(percent, true);
     return;
   }
+  updateSetupBar(0, false);
   if (download.done) box.textContent = t("setupDone");
 }
 
@@ -2034,9 +2141,16 @@ function startSetupPolling() {
     updateSetupProgress(download);
     if (download.active) return;
     stopSetupPolling();
+    const job = state.setupJob || "models";
+    state.setupJob = "";
     for (const id of ["tchat_comfy-setup-download", "tchat_comfy-setup-hf-download"]) {
       const button = document.getElementById(id);
       if (button) button.disabled = false;
+    }
+    if (job === "llama") {
+      if (download.done) toast("success", t("setupDone"));
+      await refreshSetup();
+      return;
     }
     if (download.done) {
       toast("success", t("setupDone"));
@@ -2197,7 +2311,9 @@ async function startServer() {
         }
         setStatus(t("serverStarted", data.pid));
         // The server needs a moment before it answers /models.
-        setTimeout(() => loadConfig(), 2000);
+        setTimeout(() => {
+          void verifyServerStarted();
+        }, 3500);
         return;
       }
       lastError = data.error || response.statusText;
@@ -2208,6 +2324,15 @@ async function startServer() {
     button.disabled = false;
   }
   const message = t("serverStartFailedLater", lastError);
+  setStatus(message);
+  toast("warning", message);
+}
+
+async function verifyServerStarted() {
+  await loadConfig();
+  if (state.models.length) return;
+  // The .bat window may have closed on an error: say it instead of showing a silent empty list.
+  const message = t("serverNoAnswer");
   setStatus(message);
   toast("warning", message);
 }

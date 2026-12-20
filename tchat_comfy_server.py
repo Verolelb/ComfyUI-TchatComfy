@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import wave
+import zipfile
 from urllib.parse import parse_qs, urljoin, urlparse
 
 import numpy as np
@@ -97,11 +98,11 @@ CONFIG_DEFAULTS = {
     "auto_send_audio": True,
     "auto_stop_silence": False,
     "silence_threshold_db": -45,
-    "auto_unload": False,
+    "auto_unload": True,
     "web_enabled": False,
     "h3_input": False,
     "omni_model": "",
-    "language": "fr",
+    "language": "en",
 }
 
 CTX_CHOICES = (16384, 32768, 65536)
@@ -714,6 +715,12 @@ _UI_TEXT = {
         "hf_busy": "Un téléchargement est déjà en cours.",
         "download_invalid": "Aucun fichier .gguf valide à télécharger.",
         "download_failed": "Téléchargement impossible : {error}",
+        "launch_no_llama": (
+            "llama.cpp n'est pas installé dans launcher/llama-prism : clique sur « Installer llama.cpp » "
+            "dans l'écran Premiers pas (bouton Télécharger un modèle)."
+        ),
+        "llama_install_failed": "Installation de llama.cpp impossible : {error}",
+        "llama_windows_only": "L'installation automatique de llama.cpp n'est disponible que sous Windows.",
     },
     "en": {
         "tool_search": "🔎 Web search: {query}",
@@ -770,14 +777,20 @@ _UI_TEXT = {
         "hf_busy": "A download is already running.",
         "download_invalid": "No valid .gguf file to download.",
         "download_failed": "Download failed: {error}",
+        "launch_no_llama": (
+            "llama.cpp is not installed in launcher/llama-prism: click \"Install llama.cpp\" "
+            "in the First steps screen (Download a model button)."
+        ),
+        "llama_install_failed": "Could not install llama.cpp: {error}",
+        "llama_windows_only": "Automatic llama.cpp installation is only available on Windows.",
     },
 }
 
 
 def _ui_text(key, config=None, **values):
     config = config if config is not None else load_config()
-    language = "en" if str(config.get("language", "fr")).lower().startswith("en") else "fr"
-    text = _UI_TEXT[language].get(key) or _UI_TEXT["fr"].get(key, key)
+    language = "fr" if str(config.get("language", "en")).lower().startswith("fr") else "en"
+    text = _UI_TEXT[language].get(key) or _UI_TEXT["en"].get(key, key)
     return text.format(**values) if values else text
 
 
@@ -1970,6 +1983,8 @@ async def tchat_comfy_launch(request):
         )
     if not os.path.isfile(path):
         return web.json_response({"error": _ui_text("launch_missing", config, path=path)}, status=400)
+    if os.path.basename(path).lower() == "start_tchatcomfy.bat" and not _llama_installed():
+        return web.json_response({"error": _ui_text("launch_no_llama", config)}, status=400)
     running = _LAUNCHED.get(path)
     if running is not None and running.poll() is None:
         return web.json_response({"pid": running.pid, "script": path, "running": True})
@@ -2321,6 +2336,180 @@ def _download_worker(jobs, token, folder):
         _download_set(active=False, error=_ui_text("download_failed", load_config(), error=str(exc)))
 
 
+_LLAMA_DIR = os.path.join(_NODE_DIR, "launcher", "llama-prism")
+_LLAMA_BUILDS = {
+    "cuda": ("bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip"),
+    "vulkan": ("bin-win-vulkan-x64.zip",),
+    "cpu": ("bin-win-cpu-x64.zip",),
+}
+_LLAMA_RELEASES = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10"
+
+
+def _llama_server_path():
+    name = "llama-server.exe" if os.name == "nt" else "llama-server"
+    return os.path.join(_LLAMA_DIR, name)
+
+
+def _llama_installed():
+    return os.path.isfile(_llama_server_path())
+
+
+def _llama_default_build(config):
+    gpu, _ = _detect_gpu()
+    return "cuda" if gpu else "vulkan"
+
+
+def _llama_release_assets(build):
+    """Newest llama.cpp release that holds the Windows zip files for this build."""
+    suffixes = _LLAMA_BUILDS.get(build) or _LLAMA_BUILDS["cpu"]
+    request = urllib.request.Request(
+        _LLAMA_RELEASES,
+        headers={"User-Agent": "ComfyUI-TchatComfy", "Accept": "application/vnd.github+json"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        releases = json.load(response)
+    for release in releases or []:
+        if not isinstance(release, dict):
+            continue
+        assets = {
+            str(asset.get("name") or ""): asset
+            for asset in release.get("assets") or []
+            if isinstance(asset, dict)
+        }
+        picked = []
+        for suffix in suffixes:
+            match = next(
+                (
+                    asset
+                    for name, asset in assets.items()
+                    if name.startswith(("llama-", "cudart-")) and name.endswith(suffix)
+                ),
+                None,
+            )
+            if match is None:
+                picked = []
+                break
+            picked.append(match)
+        if picked:
+            return str(release.get("tag_name") or ""), picked
+    return "", []
+
+
+def _unpack_zip(archive_path, dest):
+    """Extract one zip into dest; a single top-level folder is flattened."""
+    temp = tempfile.mkdtemp(prefix="tchat_comfy_unzip_")
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            archive.extractall(temp)
+        entries = os.listdir(temp)
+        root = temp
+        if len(entries) == 1 and os.path.isdir(os.path.join(temp, entries[0])):
+            root = os.path.join(temp, entries[0])
+        for entry in os.listdir(root):
+            source = os.path.join(root, entry)
+            target = os.path.join(dest, entry)
+            if os.path.isdir(target) and os.path.isdir(source):
+                shutil.rmtree(target, ignore_errors=True)
+            elif os.path.isfile(target):
+                os.remove(target)
+            shutil.move(source, target)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+
+def _llama_install_worker(build):
+    """Download llama.cpp for Windows and extract it into launcher/llama-prism."""
+    temp = tempfile.mkdtemp(prefix="tchat_comfy_llama_")
+    try:
+        tag, assets = _llama_release_assets(build)
+        if not assets:
+            raise RuntimeError("no Windows release found for build %s" % build)
+        total_size = sum(int(asset.get("size") or 0) for asset in assets)
+        os.makedirs(_LLAMA_DIR, exist_ok=True)
+        done_before = 0
+        for index, asset in enumerate(assets):
+            name = str(asset.get("name") or "")
+            zip_path = os.path.join(temp, name)
+            wanted = int(asset.get("size") or 0)
+            _download_set(
+                index=index,
+                name="%s (%s)" % (name, tag or build),
+                file_done=0,
+                file_total=wanted,
+                total_done=done_before,
+                total_size=total_size,
+            )
+            request = urllib.request.Request(
+                str(asset.get("browser_download_url") or ""),
+                headers={"User-Agent": "ComfyUI-TchatComfy"},
+            )
+            done = 0
+            with urllib.request.urlopen(request, timeout=120) as response, open(zip_path, "wb") as handle:
+                while True:
+                    chunk = response.read(1024 * 512)
+                    if not chunk:
+                        break
+                    handle.write(chunk)
+                    done += len(chunk)
+                    _download_set(file_done=done, total_done=done_before + done)
+            _unpack_zip(zip_path, _LLAMA_DIR)
+            done_before += done
+        _download_set(
+            total_done=total_size or done_before,
+            file_done=0,
+            active=False,
+            done=True,
+            error="",
+            name="",
+        )
+    except Exception as exc:  # noqa: BLE001 - report any install error to the panel
+        _download_set(
+            active=False,
+            done=False,
+            error=_ui_text("llama_install_failed", load_config(), error=str(exc)),
+        )
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+
+@routes.post("/tchat_comfy/llama/install")
+async def tchat_comfy_llama_install(request):
+    """Install llama.cpp (Windows zip from GitHub) into launcher/llama-prism."""
+    config = load_config()
+    if os.name != "nt":
+        return web.json_response({"error": _ui_text("llama_windows_only", config)}, status=400)
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001 - an empty body uses the default build
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    build = str(payload.get("build") or "").strip().lower()
+    if build not in _LLAMA_BUILDS:
+        build = _llama_default_build(config)
+    if _llama_installed():
+        return web.json_response({"installed": True})
+    with _DOWNLOAD_LOCK:
+        if _DOWNLOAD["active"]:
+            return web.json_response({"error": _ui_text("hf_busy", config)}, status=409)
+        _DOWNLOAD.update(
+            {
+                "active": True,
+                "done": False,
+                "error": "",
+                "index": 0,
+                "count": 2 if build == "cuda" else 1,
+                "name": "llama.cpp",
+                "file_done": 0,
+                "file_total": 0,
+                "total_done": 0,
+                "total_size": 0,
+            }
+        )
+    threading.Thread(target=_llama_install_worker, args=(build,), daemon=True).start()
+    return web.json_response({"started": True, "build": build})
+
+
 @routes.get("/tchat_comfy/setup")
 async def tchat_comfy_setup(request):
     config = load_config()
@@ -2338,6 +2527,11 @@ async def tchat_comfy_setup(request):
             "bonsai": {"normal": _bonsai_offer("normal"), "heretic": _bonsai_offer("heretic")},
             "gemma": {"normal": _gemma_offer("normal"), "heretic": _gemma_offer("heretic")},
             "download": _download_state(),
+            "llama": {
+                "installed": _llama_installed(),
+                "build": _llama_default_build(config),
+                "dir": _LLAMA_DIR,
+            },
         }
     )
 

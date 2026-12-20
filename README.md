@@ -90,12 +90,14 @@ PDF and DOCX support is optional and needs `pypdf` (or `PyPDF2`) and `python-doc
 
 While the models folder holds no `.gguf` file, the panel opens the **First steps** screen:
 
+- the interface language, **English** by default: click **Français** to switch, the choice is saved straight away;
+- **llama.cpp**, the model server: when `launcher/llama-prism/llama-server.exe` is missing, this section installs it from the latest llama.cpp release on GitHub into `launcher/llama-prism`, in the build you pick: **CUDA 12.4 (NVIDIA)**, **Vulkan (AMD, Intel, other)** or **CPU**; without it `Start Server` cannot start;
 - detected graphics card and VRAM, to recommend the right weight;
 - **Bonsai 27B** (image analysis), **Normal** or **Heretic**, with its Q8_0 `mmproj`, in the weight you choose: `PTQ1_0` (lightest, ~6.9 GB with the projector), `PQ2_0` (~8.1 GB) or `Q2_0` (~8.5 GB); the weight advised for the card carries a star;
 - optionally **Gemma 4 E4B** (video and audio analysis), **Normal** or **Heretic**, with its BF16 `mmproj` (~6.0 or ~6.3 GB); it is then set as the audio/video model;
 - or any **Hugging Face** repository: paste an `owner/repo` address or a `https://huggingface.co/...` link, list its `.gguf` files and pick the ones to download. A token field is there for protected repositories.
 
-The download writes the files into the models folder, rewrites `tchat_comfy.ini` and starts the server. The screen opens again at any time from ⚙ (**⬇ Download a model…**).
+The download writes the files into the models folder, rewrites `tchat_comfy.ini` and starts the server. A progress bar shows the percent and the size done, for the models and for llama.cpp. The screen opens again at any time from ⚙ (**⬇ Download a model…**).
 
 ## Quick start
 
@@ -247,7 +249,7 @@ The ⚙ button in the panel lets you change:
 
 | Setting | Default | Purpose |
 |---|---|---|
-| Interface language | French | panel and node messages |
+| Interface language | English | panel and node messages; English or French |
 | Preset address | — | LM Studio / Ollama / llama.cpp / custom |
 | Server (OpenAI compatible) | `http://127.0.0.1:1234/v1` | free-form, `/chat/completions` appended when missing |
 | Models folder | `ComfyUI/models/TchatComfy` | folder read by `↻` to rewrite the `.ini`; the **📂 Open folder** button opens it in Explorer. An older `ComfyUI/models/Bonsai` folder is used until you rename it |
@@ -265,7 +267,7 @@ The ⚙ button in the panel lets you change:
 | Automatic sending of the audio transcription after the microphone | on | sends the dictated text without a click |
 | Stop recording after 2 s of silence | off | stops the microphone on its own |
 | Silence threshold | `-45 dB` | from `-70 dB` to `-15 dB` |
-| Unload the model automatically after each answer | off | frees GPU memory |
+| Unload the model automatically after each answer | on | frees GPU memory |
 | Internet access (web search + URL opening) | off | server-side web tools |
 | Fantastic Loader input (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
 | Audio transcription model | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
@@ -273,7 +275,7 @@ The ⚙ button in the panel lets you change:
 
 Settings are saved in `tchat_comfy/config.json` inside ComfyUI's user directory (an older `tchat_bonsai` folder is copied there once at startup). The chosen model is stored there too, but it is picked from the panel's list: it is the one really sent to the server, and a saved model that left the server is replaced by the first available one, that choice being saved as well.
 
-The `Start Server` button starts the `.bat` set in ⚙: the server checks that the file exists, starts it in its own window, and the panel reloads the model list two seconds later. A `.bat` already started by that button is not started twice.
+The `Start Server` button starts the `.bat` set in ⚙: the server checks that the file exists (and, for the bundled `.bat`, that `launcher/llama-prism/llama-server.exe` is installed), starts it in its own window, then the panel reloads the model list. When the server does not answer after a few seconds, the panel says so and points at the `Serveur LLM` window, where the error is written. A `.bat` already started by that button is not started twice.
 
 A system prompt can be kept under a name: type the name next to the field, click 💾, then pick it in the list just below to load it (`Load`) or delete it (🗑). Those named prompts live in `tchat_comfy/prompts.json`.
 

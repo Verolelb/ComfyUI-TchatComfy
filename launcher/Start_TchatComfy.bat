@@ -7,6 +7,14 @@ set "HERE=%~dp0"
 set "BIN_DIR=%HERE%llama-prism"
 set "PRESET=%HERE%tchat_comfy.ini"
 
+if not exist "%BIN_DIR%\llama-server.exe" (
+  echo llama-server.exe was not found in "%BIN_DIR%".
+  echo Open the Tchat Comfy panel, click "Download a model...", then "Install llama.cpp".
+  echo.
+  pause
+  exit /b 1
+)
+
 cd /d "%BIN_DIR%"
 
 rem Context size: the panel's "Contexte du serveur" setting (64k / 32k / 16k) is

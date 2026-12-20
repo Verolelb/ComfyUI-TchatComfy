@@ -90,12 +90,14 @@ Les documents PDF et DOCX sont optionnels et demandent `pypdf` (ou `PyPDF2`) et 
 
 Tant qu'aucun fichier `.gguf` n'est présent dans le dossier des modèles, le panneau ouvre l'écran **Premiers pas** :
 
+- la langue de l'interface, **anglais** par défaut : clique **Français** pour changer, le choix est enregistré tout de suite ;
+- **llama.cpp**, le serveur de modèles : si `launcher/llama-prism/llama-server.exe` manque, cette section l'installe depuis la dernière version llama.cpp sur GitHub dans `launcher/llama-prism`, dans la version choisie : **CUDA 12.4 (NVIDIA)**, **Vulkan (AMD, Intel, autre)** ou **CPU** ; sans lui, `Start Server` ne peut pas démarrer ;
 - carte détectée et VRAM, pour recommander le bon poids ;
 - **Bonsai 27B** (analyse d'image) en version **Normal** ou **Heretic**, avec son `mmproj` Q8_0, au choix : `PTQ1_0` (le plus léger, ~6,9 Go avec le projecteur), `PQ2_0` (~8,1 Go) ou `Q2_0` (~8,5 Go) ; le poids conseillé pour la carte est marqué d'une étoile ;
 - en option, **Gemma 4 E4B** (analyse vidéo et audio) en version **Normal** ou **Heretic**, avec son `mmproj` BF16 (~6,0 ou ~6,3 Go) ; il est réglé ensuite comme modèle audio/vidéo ;
 - ou n'importe quel dépôt **Hugging Face** : colle une adresse `owner/repo` ou un lien `https://huggingface.co/...`, liste ses fichiers `.gguf` et choisis ceux à télécharger. Un jeton est disponible pour les dépôts protégés.
 
-Le téléchargement écrit les fichiers dans le dossier des modèles, refait `tchat_comfy.ini` puis démarre le serveur. L'écran se rouvre à tout moment depuis ⚙ (**⬇ Télécharger un modèle…**).
+Le téléchargement écrit les fichiers dans le dossier des modèles, refait `tchat_comfy.ini` puis démarre le serveur. Une barre de progression montre le pourcentage et la taille faite, pour les modèles comme pour llama.cpp. L'écran se rouvre à tout moment depuis ⚙ (**⬇ Télécharger un modèle…**).
 
 ## Démarrage rapide
 
@@ -247,7 +249,7 @@ Le bouton ⚙ du panneau permet de modifier :
 
 | Réglage | Défaut | Rôle |
 |---|---|---|
-| Langue de l'interface | français | panneau et messages de la node |
+| Langue de l'interface | anglais | panneau et messages de la node ; anglais ou français |
 | Adresse prédéfinie | — | LM Studio / Ollama / llama.cpp / personnalisée |
 | Serveur (OpenAI compatible) | `http://127.0.0.1:1234/v1` | adresse libre, `/chat/completions` ajouté si besoin |
 | Dossier des modèles | `ComfyUI/models/TchatComfy` | dossier lu par `↻` pour réécrire le `.ini` ; le bouton **📂 Ouvrir le dossier** l'ouvre dans l'Explorateur. Un ancien dossier `ComfyUI/models/Bonsai` est utilisé tant que tu ne l'as pas renommé |
@@ -265,7 +267,7 @@ Le bouton ⚙ du panneau permet de modifier :
 | Envoi automatique de la transcription après le micro | activé | envoie le texte dicté sans clic |
 | Arrêter l'enregistrement après 2 s de silence | désactivé | coupe le micro tout seul |
 | Seuil de silence | `-45 dB` | de `-70 dB` à `-15 dB` |
-| Décharger automatiquement le modèle après chaque réponse | désactivé | libère la mémoire GPU |
+| Décharger automatiquement le modèle après chaque réponse | activé | libère la mémoire GPU |
 | Accès Internet (recherche web + ouverture d'URL) | désactivé | outils web côté serveur |
 | Fantastic Loader en entrée (images, vidéos, audio du workflow) | désactivé | reprend les médias d'une node Fantastic H3 Prompt Builder / Media Loader après un run, pour le message suivant |
 | Modèle de transcription audio | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
@@ -273,7 +275,7 @@ Le bouton ⚙ du panneau permet de modifier :
 
 Les réglages sont enregistrés dans `tchat_comfy/config.json`, dans le dossier `user` de ComfyUI (un ancien dossier `tchat_bonsai` y est copié une fois au démarrage). Le modèle choisi y est également stocké, mais il se sélectionne dans la liste du panneau : c'est celui qui part vraiment au serveur, et un modèle enregistré qui a disparu du serveur est remplacé par le premier disponible, ce choix étant enregistré aussi.
 
-Le bouton `Start Server` lance le `.bat` réglé dans ⚙ : le serveur vérifie que le fichier existe et le démarre dans sa propre fenêtre, puis le panneau recharge la liste des modèles deux secondes plus tard. Un `.bat` déjà lancé par ce bouton n'est pas relancé.
+Le bouton `Start Server` lance le `.bat` réglé dans ⚙ : le serveur vérifie que le fichier existe (et, pour le `.bat` fourni, que `launcher/llama-prism/llama-server.exe` est installé), le démarre dans sa propre fenêtre, puis le panneau recharge la liste des modèles. Quand le serveur ne répond pas après quelques secondes, le panneau le dit et renvoie vers la fenêtre `Serveur LLM`, où l'erreur est écrite. Un `.bat` déjà lancé par ce bouton n'est pas relancé.
 
 Le prompt système se garde sous un nom : saisis le nom à côté du champ, clique 💾, puis retrouve-le dans la liste juste en dessous pour le recharger (`Charger`) ou le supprimer (🗑). Ces prompts nommés sont conservés dans `tchat_comfy/prompts.json`.
 
