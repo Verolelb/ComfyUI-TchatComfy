@@ -33,4 +33,4 @@ jobs:
         with:
           personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
         env:
-          COMFY_NODE_CHANGELOG: "First release of Tchat Bonsai: the panel starts the Bonsai server and lists its models."
+          COMFY_NODE_CHANGELOG: "First release of Tchat Comfy: a chat panel inside ComfyUI that talks to a local llama.cpp server and turns requests into workflow prompts."

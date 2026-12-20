@@ -1,5 +1,5 @@
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
-from . import tchat_bonsai_server  # noqa: F401  registers the /tchat_bonsai routes
+from . import tchat_comfy_server  # noqa: F401  registers the /tchat_comfy routes
 
 WEB_DIRECTORY = "./web"
 

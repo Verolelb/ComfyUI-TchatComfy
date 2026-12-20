@@ -1,28 +1,30 @@
 @echo off
-title Serveur LLM - Tchat Bonsai - mode routeur
+title Serveur LLM - Tchat Comfy - mode routeur
 
 rem llama.cpp is bundled in launcher\llama-prism (portable). Change BIN_DIR if
 rem it lives somewhere else.
 set "HERE=%~dp0"
 set "BIN_DIR=%HERE%llama-prism"
-set "PRESET=%HERE%tchat_bonsai.ini"
+set "PRESET=%HERE%tchat_comfy.ini"
 
 cd /d "%BIN_DIR%"
 
 rem Context size: the panel's "Contexte du serveur" setting (64k / 32k / 16k) is
-rem handed over here as TCHAT_BONSAI_CTX; 65536 when the .bat is started alone.
-if not defined TCHAT_BONSAI_CTX set "TCHAT_BONSAI_CTX=65536"
+rem handed over here as TCHAT_COMFY_CTX; 65536 when the .bat is started alone.
+if not defined TCHAT_COMFY_CTX set "TCHAT_COMFY_CTX=65536"
 
 rem Vision projector: the "Projecteur vision" checkbox in Settings hands 1
 rem (projector in system RAM, --no-mmproj-offload) or 0 (projector on the GPU,
 rem faster images) over here; 1 when the .bat is started alone.
-if not defined TCHAT_BONSAI_MMPROJ_OFFLOAD set "TCHAT_BONSAI_MMPROJ_OFFLOAD=1"
+if not defined TCHAT_COMFY_MMPROJ_OFFLOAD set "TCHAT_COMFY_MMPROJ_OFFLOAD=1"
 set "MMPROJ_OFFLOAD="
-if not "%TCHAT_BONSAI_MMPROJ_OFFLOAD%"=="0" set "MMPROJ_OFFLOAD=--no-mmproj-offload"
+if not "%TCHAT_COMFY_MMPROJ_OFFLOAD%"=="0" set "MMPROJ_OFFLOAD=--no-mmproj-offload"
 
-rem Router mode: the models are declared in tchat_bonsai.ini and loaded on
+rem Router mode: the models are declared in tchat_comfy.ini and loaded on
 rem demand, which is what lets the chat unload one (button) and load it again
-rem on the next message. The -mtp files carry the draft head used below.
+rem on the next message. Speculative decoding is set per model in the .ini:
+rem "spec-type = draft-mtp" for the -mtp Bonsai files, "spec-type = none" for
+rem the others (Gemma 4 has no MTP head and fails to load with draft-mtp).
 rem
 rem Memory, measured with llama-fit-params on this 16 GB card (RTX 5060 Ti),
 rem with the q8_0 KV cache used below. The model is a 65-layer qwen35 whose
@@ -36,7 +38,7 @@ rem   PQ2_0  (MTP)   : 6584 model + 2325 KV + 589 compute = ~9.3 GiB
 rem With the int8 MOSS checkpoints ComfyUI now holds ~6.2 GiB, so ~1.6 GiB stay
 rem free with PTQ1_0. PQ2_0 is 1.1 GiB heavier: give it -c 49152 (or accept
 rem that the margin shrinks to ~0.5 GiB).
-rem The context is global on purpose: tchat_bonsai.ini cannot carry a
+rem The context is global on purpose: tchat_comfy.ini cannot carry a
 rem per-model one, because the panel's refresh button rewrites that file.
 rem
 rem -ctk/-ctv q8_0 halve the KV cache (2197 -> 1237 MiB at 32k) for a negligible
@@ -65,17 +67,13 @@ rem moves layers to system RAM (64 GB here) instead of failing with an OOM.
   --models-preset "%PRESET%" ^
   --models-max 1 ^
   -ngl 99 ^
-  -c %TCHAT_BONSAI_CTX% ^
+  -c %TCHAT_COMFY_CTX% ^
   -ctk q8_0 ^
   -ctv q8_0 ^
   --batch-size 512 ^
   -np 1 ^
   --flash-attn on ^
   %MMPROJ_OFFLOAD% ^
-  --spec-type draft-mtp ^
-  --spec-draft-n-min 0 ^
-  --spec-draft-n-max 3 ^
-  --spec-draft-p-min 0.1 ^
   --image-min-tokens 1024 ^
   --jinja ^
   --reasoning on ^

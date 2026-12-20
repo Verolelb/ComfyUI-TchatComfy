@@ -1,8 +1,8 @@
-# ComfyUI-TchatBonsai
+# ComfyUI-TchatComfy
 
 [Français](README.fr.md) · **English**
 
-A Bonsai-style chat right inside ComfyUI: it talks to any local OpenAI-compatible server (LM Studio, Ollama, llama.cpp), accepts text, voice, images and documents, counts the tokens of the whole conversation, and pushes the prompt into a node that runs the workflow.
+A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible server (LM Studio, Ollama, llama.cpp), accepts text, voice, images and documents, counts the tokens of the whole conversation, and pushes the prompt into a node that runs the workflow.
 
 ## Contents
 
@@ -10,7 +10,7 @@ A Bonsai-style chat right inside ComfyUI: it talks to any local OpenAI-compatibl
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
-- [Bonsai server](#bonsai-server)
+- [Model server](#model-server)
 - [The panel](#the-panel)
 - [Images: background and size](#images-background-and-size)
 - [Audio and silence detection](#audio-and-silence-detection)
@@ -29,25 +29,27 @@ A Bonsai-style chat right inside ComfyUI: it talks to any local OpenAI-compatibl
 - Floating chat panel connected to any local OpenAI-compatible server: LM Studio, Ollama, llama.cpp or a custom address.
 - French or English interface, switchable in ⚙ (panel and node).
 - Streaming answers, collapsible reasoning, model picker in the panel.
-- Vision input: 🖼 button, `Ctrl+V` paste or drag and drop, up to 6 images per message, resized to 1280 px on the long side.
-- **No BG** and **Shrink**, under the input: cut-out of added images with ComfyUI's BiRefNet before sending, and resizing to a megapixel budget (0.5 / 0.8 / 1…) to lighten the upload and the VRAM peak.
+- Vision input: 🖼 button, `Ctrl+V` paste or drag and drop, up to 12 images per message, resized to 1280 px on the long side.
+- **No BG** and **Shrink**, under the input: cut-out of added images with ComfyUI's BiRefNet before sending, and resizing to a megapixel budget (0.5 / 0.8 / 1…) to lighten the upload and the VRAM peak. The **Scope** picker chooses the images concerned: added or reference pictures, frames extracted from the video, or both.
 - Documents: ＋ button to attach **PDF**, **DOCX** or text files (TXT, MD, CSV, JSON…), sent to the model as context.
+- **Fantastic Loader input** (⚙ option, off by default; also a **Fantastic** checkbox under the input bar, both stay in sync): at send time the panel reads the media loaded in the graph's **Fantastic H3 Media Loader** node (pictures, videos, audio, with their trim and enabled state), so the message already carries them without running the workflow first. Pictures are sent as images, videos as up to 3 still frames each, and audio is transcribed to text with Whisper. If no media loader is visible in the graph, the media of the last run of the **Fantastic H3 Prompt Builder** is used instead. Nothing to copy-paste.
+- **Audio/video model (Gemma 4)**: set it in ⚙ and messages with a video or an audio switch to it automatically, while text and image messages stay on the main model. Gemma 4 receives the sound itself (WAV, as `input_audio`) and the video frames, instead of a Whisper transcription.
 - Audio input: 🎙 button, microphone recording and local transcription (faster-whisper), with automatic sending of the transcription.
 - Automatic stop of the recording after 2 seconds of silence, with a **microphone level meter** and an **adjustable silence threshold**.
 - `⧉ Copy`, `✎ Edit`, `↻ Resend` and `🔁 Repeat run` buttons under every message: `Copy` puts the whole request (text, images and attached documents) on the clipboard so it can be pasted back unchanged, `Edit` puts the request (text, images, documents) back into the input and drops the following exchanges so you can fix it, `Resend` replays the request exactly, and `Repeat run` sends it back into the chat after every finished ComfyUI run and runs the new answer, until you click `⏹ Stop`.
 - Token counter **cumulative over the whole conversation**, with the prompt / answer breakdown on hover.
 - ⏹ button to stop the running answer or the workflow it started.
 - ⏏ button to **unload the model** from memory, whatever the server, with an option to unload it automatically after every answer.
-- **Tchat Bonsai Prompt** node: receives the chat prompt and outputs it as a `STRING`.
+- **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`.
 - `⚡ Run` button: writes the prompt into the node, then runs the workflow, exactly like ComfyUI's Run button.
-- `▶` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list.
+- `Start Server` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list. If you send a message while the server is not started, an alert tells you to click it.
 - Automatic workflow run as soon as the model finishes answering (on by default, can be turned off).
 - Internet access: the model can search the web and open pages to answer (off by default).
 
 ## Requirements
 
 - ComfyUI (tested with version 0.45).
-- This project's Bonsai server (a llama.cpp router, started by `▶`), or any local OpenAI-compatible server with at least one chat model:
+- This project's llama.cpp router (started by `Start Server`), or any local OpenAI-compatible server with at least one chat model:
 
 | Server | Default address | How to start it |
 |---|---|---|
@@ -61,20 +63,20 @@ These three addresses are offered as presets in ⚙, and the field stays free-fo
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/Verolelb/ComfyUI-TchatBonsai.git
+git clone https://github.com/Verolelb/ComfyUI-TchatComfy.git
 ```
 
 Install the transcription dependency into the Python used by ComfyUI:
 
 ```bash
 # Windows portable install
-../../../python_embeded/python.exe -m pip install -r ComfyUI-TchatBonsai/requirements.txt
+../../../python_embeded/python.exe -m pip install -r ComfyUI-TchatComfy/requirements.txt
 
 # standard install
-pip install -r ComfyUI-TchatBonsai/requirements.txt
+pip install -r ComfyUI-TchatComfy/requirements.txt
 ```
 
-Restart ComfyUI: the `💬 Tchat Bonsai` button appears in the bottom right corner of the interface.
+Restart ComfyUI: the `💬 Tchat Comfy` button appears in the bottom right corner of the interface.
 
 The Whisper `small` model (~480 MB) is downloaded automatically the first time you use the microphone; model size and language are set in ⚙.
 
@@ -84,32 +86,44 @@ PDF and DOCX support is optional and needs `pypdf` (or `PyPDF2`) and `python-doc
 ../../../python_embeded/python.exe -m pip install pypdf python-docx
 ```
 
+## First start
+
+While the models folder holds no `.gguf` file, the panel opens the **First steps** screen:
+
+- detected graphics card and VRAM, to recommend the right weight;
+- **Bonsai 27B** (image analysis), **Normal** or **Heretic**, with its Q8_0 `mmproj`, in the weight you choose: `PTQ1_0` (lightest, ~6.9 GB with the projector), `PQ2_0` (~8.1 GB) or `Q2_0` (~8.5 GB); the weight advised for the card carries a star;
+- optionally **Gemma 4 E4B** (video and audio analysis), **Normal** or **Heretic**, with its BF16 `mmproj` (~6.0 or ~6.3 GB); it is then set as the audio/video model;
+- or any **Hugging Face** repository: paste an `owner/repo` address or a `https://huggingface.co/...` link, list its `.gguf` files and pick the ones to download. A token field is there for protected repositories.
+
+The download writes the files into the models folder, rewrites `tchat_comfy.ini` and starts the server. The screen opens again at any time from ⚙ (**⬇ Download a model…**).
+
 ## Quick start
 
-1. Open the panel with `💬 Tchat Bonsai`, click ▶: the Bonsai server starts (`launcher/Start_Tchat_Bonsai.bat`), then the model list fills itself.
+1. Open the panel with `💬 Tchat Comfy`, click `Start Server`: the model server starts (`launcher/Start_TchatComfy.bat`), then the model list fills itself.
 2. Choose a model in the panel's dropdown.
-3. Add the **Tchat Bonsai Prompt** node (right click → Add Node → Tchat Bonsai) and connect its `prompt` output to the `text` input of a CLIP Text Encode.
+3. Add the **Tchat Comfy Prompt** node (right click → Add Node → Tchat Comfy) and connect its `prompt` output to the `text` input of a CLIP Text Encode.
 4. Type your prompt, optionally attach images, documents or dictate it, then send: when streaming ends the prompt is written into the node and the workflow is started.
 
-If no **Tchat Bonsai Prompt** node exists in the graph, it is created automatically on the first Run.
+If no **Tchat Comfy Prompt** node exists in the graph, it is created automatically on the first Run.
 
-## Bonsai server
+## Model server
 
-The `▶` button starts `launcher/Start_Tchat_Bonsai.bat`, which runs `llama-server` in router mode on `http://127.0.0.1:9931/v1`:
+The `Start Server` button starts `launcher/Start_TchatComfy.bat`, which runs `llama-server` in router mode on `http://127.0.0.1:9931/v1`:
 
-- the models come from `launcher/tchat_bonsai.ini`: each section becomes one name in the panel's list, loaded on demand;
-- the `.gguf` files are read from `ComfyUI/models/Bonsai`, and the `mmproj` line adds vision;
+- the models come from `launcher/tchat_comfy.ini`: each section becomes one name in the panel's list, loaded on demand; speculative decoding is set per section (`spec-type = draft-mtp` for the `-mtp` files, `spec-type = none` for the others, such as Gemma 4);
+- the `.gguf` files are read from `ComfyUI/models/TchatComfy`, and the `mmproj` line adds vision;
 - `--models-max 1` keeps a single model in memory, and ⏏ unloads it because the server is in router mode;
-- for another models folder or another llama.cpp build, change `BIN_DIR` in the `.bat`, the `.ini`, or the `.bat` path in ⚙ (default: `launcher/Start_Tchat_Bonsai.bat`);
+- for another models folder or another llama.cpp build, change `BIN_DIR` in the `.bat`, the `.ini`, or the `.bat` path in ⚙ (default: `launcher/Start_TchatComfy.bat`);
+- the Gemma 4 preset (`gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M`, from Hugging Face `llmfan46/...`) comes with its `mmproj` BF16 for vision and audio; load it with Q4_K_M (5.3 GB) and its 1 GB projector;
 - the `…-PTQ1_0.gguf` file (without the MTP head) is not in the presets, because the launcher turns speculative decoding on: drop the `--spec-*` options to use it.
 
-The `↻` button reads the **whole** folder: every `.gguf` becomes one section of the `.ini` (short name, shared prefix removed, `-mtp` shown as `(MTP)`), the `mmproj` file becomes the model's `mmproj` line, the previous `.ini` is kept as `.bak`, then the server started by `▶` is stopped and started again so that the new list shows up in the panel.
+The `↻` button reads the **whole** folder: every `.gguf` becomes one section of the `.ini` (short name, shared prefix removed, `-mtp` shown as `(MTP)`), the `mmproj` file becomes the model's `mmproj` line, the previous `.ini` is kept as `.bak`, then the server started by `Start Server` is stopped and started again so that the new list shows up in the panel.
 
 ### Context and memory
 
-`llama-server` fixes its context when it starts: the ⚙ **Server context** setting (64k / 32k / 16k) is stored in `tchat_bonsai/config.json`, handed to the `.bat` through the `TCHAT_BONSAI_CTX` environment variable, and applied the next time the server starts (`▶`, or ⏏ then ▶ when it is already running). Started by hand, the `.bat` uses `65536` and keeps the vision projector in system RAM (`TCHAT_BONSAI_MMPROJ_OFFLOAD=1`).
+`llama-server` fixes its context when it starts: the ⚙ **Server context** setting (64k / 32k / 16k) is stored in `tchat_comfy/config.json`, handed to the `.bat` through the `TCHAT_COMFY_CTX` environment variable, and applied the next time the server starts (`Start Server`, or ⏏ then Start Server when it is already running). Started by hand, the `.bat` uses `65536` and keeps the vision projector in system RAM (`TCHAT_COMFY_MMPROJ_OFFLOAD=1`).
 
-Measured on a 16 GB RTX 5060 Ti, `q8_0` KV cache, with the 27B Bonsai (MTP) models:
+Measured on a 16 GB RTX 5060 Ti, `q8_0` KV cache, with the 27B Ternary-Bonsai (MTP) models:
 
 | Context | KV cache | PTQ1_0 (5.3 GiB of weights) | PQ2_0 (6.4 GiB) |
 |---|---|---|---|
@@ -123,21 +137,46 @@ The launcher is tuned to share the card with ComfyUI: `-ctk/-ctv q8_0` halves th
 
 | Control | Purpose |
 |---|---|
-| `💬 Tchat Bonsai` | opens or closes the panel |
-| `▶` | starts the model server's `.bat` (path set in ⚙) |
+| `💬 Tchat Comfy` | opens or closes the panel |
+| `Start Server` | starts the model server's `.bat` (path set in ⚙); an alert reminds you to use it if you send a message while the server is down |
 | `⚙` | settings (server, system prompt, options, transcription) |
 | `＋` | new conversation: clears the history and resets the token counter |
 | `🖼` | attaches one or more images |
 | `＋` in the toolbar | attaches a document (PDF, DOCX, text) |
 | `🎙` | starts or stops the microphone recording |
 | `🌐` | enables or disables the model's Internet access |
-| `↻` | reads the models folder again and rewrites `launcher/tchat_bonsai.ini` |
+| `↻` | reads the models folder again and rewrites `launcher/tchat_comfy.ini` |
 | `⏏` | unloads the model loaded on the server |
 | `⏹` | stops the running answer, or the workflow that is running |
 | `⚡ Run` | sends the text into the node and runs the workflow |
+| Profile list + style field | picks the answer profile (custom, text, image, H3 video, H3 reference video) and applies a manual style |
 | `Send` | sends the message to the model |
 
 Any reasoning appears in a collapsible block above the answer, and every answer has a `Copy` button. Under each of your own messages, `✎ Edit` loads the request back into the input — the message and everything after it are removed, so you can fix it and send again — and `↻ Resend` replays the request exactly, images and documents included. The `⧉ Copy` button next to `✎ Edit` copies the entire request — text, images and documents — so pasting it back with `Ctrl+V` restores it unchanged, and pasting it into another app gives you the text plus the document contents. The `🔁 Repeat run` button turns the request into a loop: every time a ComfyUI run finishes, the request goes back into the chat as if you had just typed it, the model's answer is sent to the workflow straight away, and so on; `⏹ Stop`, a failed run, an interrupted run or an empty answer end the repetition.
+
+## Answer profiles
+
+A second row at the top of the panel picks what the model must produce, and the style field next to it applies a manual style (for example `candid`):
+
+| Profile | What the model produces |
+|---|---|
+| Custom (system prompt) | the system prompt set in ⚙, as before |
+| Text | only the requested text (story, caption, description, e-mail…), in the user's language, with no image or video prompt format |
+| Image | one ready-to-use image prompt in English (subject, scene, framing, light, style); attached images serve as visual reference |
+| H3 video (auto) | one MiniMax H3 video prompt in the T2VA / I2VA / FL2VA / L2VA format, built with `guides/VIDEO_PROMPT_WRITING_GUIDE_base_en.md`; the mode is picked from the attached pictures; a video sent as frames and sound is the video to describe. Does not cover the reference mode: to reuse pictures, a video or an audio as references, pick **H3 reference video** |
+| H3 video · T2VA | same, guide reduced to the T2VA mode only: text to video, no alignment line |
+| H3 video · I2VA | same, guide reduced to the I2VA mode only: first frame supplied |
+| H3 video · FL2VA | same, guide reduced to the FL2VA mode only: first and last frames supplied |
+| H3 video · L2VA | same, guide reduced to the L2VA mode only: last frame supplied |
+| H3 reference video | one MiniMax H3 full-reference rewrite with its six sections, built with both guides in `guides/`; reference pictures and frames extracted from a video stay clearly separate |
+
+Each profile keeps its own style text in `config.json` (`profile_styles`). With the text, image or H3 video profiles, the named system prompts at the top of the panel do not apply.
+
+For the two H3 video profiles, a hidden note is added to the message: it lists, in order, which attachments are reference pictures, which images were extracted from a video, and which audio is the soundtrack of which video. The H3 reference profile relies on this note never to treat a video frame as a reference picture.
+
+The guides are plain Markdown files in `guides/`: replace them to follow a newer MiniMax format. They are long (about 4,500 tokens for H3 video, 10,500 for H3 reference video) and count in the server context. `guides/SKILL.md` is the "h3-prompt-writing" method sheet: it is sent with every H3 video profile. The T2VA, I2VA, FL2VA and L2VA profiles send only the part of the guide for the chosen mode, which keeps the system prompt smaller.
+
+After each answer of an H3 video profile, the server checks the prompt: required fields and their order, the alignment line of the mode, `<Picture N>`, `<Subject N>`, `<Video N>` and `<Audio N>` labels defined in `subject_definitions`, the summary task type, and the shot times against the duration. Points to review appear under the answer.
 
 ## Images: background and size
 
@@ -147,8 +186,9 @@ Two checkboxes, under the input bar, apply to added images (🖼 button, `Ctrl+V
 |---|---|
 | **No BG** | removes the background as soon as an image is added, with ComfyUI's BiRefNet model. The subject is cut out, then composited on white, because llama.cpp reads pictures as RGB and drops the alpha channel: without that, the transparent area would still carry the original background colours. |
 | **Shrink** | brings every image down to the budget given in megapixels (0.1 to 4, `0.8` by default). Changing the value shrinks the images already attached right away, and the reduction happens before the cut-out and before sending either way. |
+| **Scope** | picks the images concerned by both checkboxes: **Pictures** (pictures added by hand and reference pictures from the Fantastic Loader), **Video frames** (still frames extracted from the video), or **Both**. Default: **Pictures**. Fantastic Loader media are processed at send time, so the cut-out adds a delay. |
 
-The cut-out runs locally, on the GPU, in the node's own server (`POST /tchat_bonsai/remove_background`):
+The cut-out runs locally, on the GPU, in the node's own server (`POST /tchat_comfy/remove_background`):
 
 - it needs `birefnet.safetensors` in `ComfyUI/models/background_removal/` (downloadable from ComfyUI, ~444 MB); without that file the checkbox does nothing and the panel says so;
 - the model is loaded for the first cut-out and **unloaded right after**, so its VRAM is not held while the chat works: count about 15 s per image, model loading included;
@@ -195,7 +235,9 @@ The ⏏ button queries the configured server and picks the right method per back
 
 The panel shows the backend and the unloaded model, then refreshes the model list. A server exposing none of these routes gets an explicit message (LM Studio 0.4+, Ollama, or llama.cpp in router mode are required).
 
-A `llama-server` started with a model via `-m` has **no** unload route: the model is the process itself. Tchat Bonsai detects that case (`GET /props` then answers with `model_path`) and says so instead of the generic message. To get the ⏏ button back, restart it in router mode (no `-m`, with `--models-dir <folder>` or `--models-preset <file.ini>`); the model id then becomes its file name, to be picked once again in the panel. Failing that, `--sleep-idle-seconds 600` frees the model after idling, in both modes.
+The button unloads **every loaded model** on the server, not only the one in the list: the audio/video model (Gemma 4) goes too. On a llama.cpp router, the server reads `GET /models`, takes each model in state `loaded` and calls `/models/unload` for each. Under LM Studio, every loaded instance is unloaded.
+
+A `llama-server` started with a model via `-m` has **no** unload route: the model is the process itself. Tchat Comfy detects that case (`GET /props` then answers with `model_path`) and says so instead of the generic message. To get the ⏏ button back, restart it in router mode (no `-m`, with `--models-dir <folder>` or `--models-preset <file.ini>`); the model id then becomes its file name, to be picked once again in the panel. Failing that, `--sleep-idle-seconds 600` frees the model after idling, in both modes.
 
 The **Unload the model automatically after each answer** option does the same without a click, after every answer and after every `⚡ Run`: the GPU goes back to ComfyUI immediately, at the cost of reloading the model on the next message.
 
@@ -208,11 +250,15 @@ The ⚙ button in the panel lets you change:
 | Interface language | French | panel and node messages |
 | Preset address | — | LM Studio / Ollama / llama.cpp / custom |
 | Server (OpenAI compatible) | `http://127.0.0.1:1234/v1` | free-form, `/chat/completions` appended when missing |
-| Models folder | `ComfyUI/models/Bonsai` | folder read by `↻` to rewrite the `.ini` |
-| Server start (.bat) | `launcher/Start_Tchat_Bonsai.bat` | path of the `.bat` launched by `▶`; a relative path starts from the ComfyUI folder |
-| System prompt | Tchat Bonsai prompt | up to **128,000 characters** |
+| Models folder | `ComfyUI/models/TchatComfy` | folder read by `↻` to rewrite the `.ini`; the **📂 Open folder** button opens it in Explorer. An older `ComfyUI/models/Bonsai` folder is used until you rename it |
+| Audio/video model (Gemma 4) | none | model used automatically for messages with video or audio; the bundled preset is `gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M` |
+| Server start (.bat) | `launcher/Start_TchatComfy.bat` | path of the `.bat` launched by `Start Server`; a relative path starts from the ComfyUI folder |
+| System prompt | Tchat Comfy prompt | up to **128,000 characters** |
 | Temperature | `0.8` | model creativity |
 | Maximum tokens per answer | `8192` | longest answer allowed, from 256 to 32768 |
+| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer |
+| Maximum images per message | `12` | from 1 to 64 |
+| Maximum documents per message | `3` | from 1 to 30; each document stays limited to 20 MB and 60,000 characters |
 | Server context | `65536` (64k) | 64k / 32k / 16k; applied the next time the server starts |
 | Keep the vision projector in system RAM | on | `--no-mmproj-offload`: frees 0.6 GiB of VRAM, but images run on the CPU; applied the next time the server starts |
 | Run the workflow automatically after the answer | on | queues the Run after streaming |
@@ -221,24 +267,25 @@ The ⚙ button in the panel lets you change:
 | Silence threshold | `-45 dB` | from `-70 dB` to `-15 dB` |
 | Unload the model automatically after each answer | off | frees GPU memory |
 | Internet access (web search + URL opening) | off | server-side web tools |
+| Fantastic Loader input (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
 | Audio transcription model | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
 | Transcription language | French | French, English, auto-detect, Spanish, German, Italian |
 
-Settings are saved in `tchat_bonsai/config.json` inside ComfyUI's user directory. The chosen model is stored there too, but it is picked from the panel's list: it is the one really sent to the server, and a saved model that left the server is replaced by the first available one, that choice being saved as well.
+Settings are saved in `tchat_comfy/config.json` inside ComfyUI's user directory (an older `tchat_bonsai` folder is copied there once at startup). The chosen model is stored there too, but it is picked from the panel's list: it is the one really sent to the server, and a saved model that left the server is replaced by the first available one, that choice being saved as well.
 
-The `▶` button starts the `.bat` set in ⚙: the server checks that the file exists, starts it in its own window, and the panel reloads the model list two seconds later. A `.bat` already started by that button is not started twice.
+The `Start Server` button starts the `.bat` set in ⚙: the server checks that the file exists, starts it in its own window, and the panel reloads the model list two seconds later. A `.bat` already started by that button is not started twice.
 
-A system prompt can be kept under a name: type the name next to the field, click 💾, then pick it in the list just below to load it (`Load`) or delete it (🗑). Those named prompts live in `tchat_bonsai/prompts.json`.
+A system prompt can be kept under a name: type the name next to the field, click 💾, then pick it in the list just below to load it (`Load`) or delete it (🗑). Those named prompts live in `tchat_comfy/prompts.json`.
 
-That choice is also available at the top of the panel: the list on the right of the model reloads a named prompt in one click and saves it straight away, without opening ⚙. It shows “Custom prompt” when the current prompt does not come from a saved name.
+That choice is also available at the top of the panel: the list under the profile row reloads a named prompt in one click and saves it straight away, without opening ⚙. It shows “Custom prompt” when the current prompt does not come from a saved name. It is greyed out and locked while a profile other than Custom is selected.
 
 A value that is already saved is never overwritten: coming from an earlier version, the token field may still show `4096`, and raising it is up to you. A value above the model's context window makes the server return an error.
 
-**After updating the repository, restart ComfyUI**: the Python server has to reload `tchat_bonsai_server.py` to accept the new settings. Refreshing the page only reloads the interface.
+**After updating the repository, restart ComfyUI**: the Python server has to reload `tchat_comfy_server.py` to accept the new settings. Refreshing the page only reloads the interface.
 
 ## Node and workflow
 
-- The **Tchat Bonsai Prompt** node (category `Tchat Bonsai`) exposes a multiline `prompt` input and a `STRING` output named `prompt`.
+- The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and a `STRING` output named `prompt`.
 - `⚡ Run` writes the prompt into the node, then queues the workflow like ComfyUI's Run button.
 - With automatic run on, the same happens at the end of streaming, without a click.
 - `⏹` stops the current generation; used while nothing is generating, it interrupts the running workflow.
@@ -254,9 +301,9 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 
 ## How it works
 
-- `nodes.py`: the `TchatBonsaiPrompt` node (`STRING` output).
-- `tchat_bonsai_server.py`: `/tchat_bonsai/config`, `/tchat_bonsai/prompts` (named system prompts), `/tchat_bonsai/chat` (streaming proxy to the configured server), `/tchat_bonsai/transcribe` (local Whisper), `/tchat_bonsai/document` (PDF / DOCX / text extraction), `/tchat_bonsai/launch` (starting the configured `.bat`), `/tchat_bonsai/unload` (model freeing) and `/tchat_bonsai/remove_background` (BiRefNet cut-out of added images) routes.
-- `web/tchat_bonsai.js` and `web/tchat_bonsai.css`: chat panel, audio recording, level meter and silence detection, attachments, cumulative counter and workflow triggering.
+- `nodes.py`: the `TchatComfyPrompt` node (`STRING` output).
+- `tchat_comfy_server.py`: `/tchat_comfy/config`, `/tchat_comfy/prompts` (named system prompts), `/tchat_comfy/chat_history` (last conversation saved on disk), `/tchat_comfy/h3_media` (media captured from the Fantastic H3 nodes), `/tchat_comfy/open_folder` (opens the models folder), `/tchat_comfy/chat` (streaming proxy to the configured server), `/tchat_comfy/transcribe` (local Whisper), `/tchat_comfy/document` (PDF / DOCX / text extraction), `/tchat_comfy/launch` (starting the configured `.bat`), `/tchat_comfy/unload` (model freeing) and `/tchat_comfy/remove_background` (BiRefNet cut-out of added images) routes.
+- `web/tchat_comfy.js` and `web/tchat_comfy.css`: chat panel, audio recording, level meter and silence detection, attachments, cumulative counter and workflow triggering.
 - The microphone is sent as 16 kHz mono WAV; the server converts the audio back to that format before transcribing.
 - The counter reads the server's `usage` field (`stream_options: {include_usage: true}`); without `usage`, an estimate is used.
 
@@ -266,10 +313,12 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 - Transcription runs on the CPU in `int8`; `small` stays fast, `medium` and `large-v3` are much slower.
 - PDFs require `pypdf` or `PyPDF2`, DOCX requires `python-docx`: without them those formats are refused (text files always work).
 - Documents are limited to 3 per message, 20 MB and 60,000 characters each; audio is limited to 30 MB per recording.
-- Conversation history is not kept between two page reloads (so the counter starts over).
+- The last conversation is saved in `tchat_comfy/last_chat.json` inside ComfyUI's user directory and loaded again when the panel opens, even after a ComfyUI restart; the ＋ button clears it. If the attached images make the save request too heavy, the conversation is saved without them (text and documents are kept).
 - The token counter depends on the `usage` reported by the server; otherwise it is an estimate (~3.8 characters per token).
 - Unloading only works when the server exposes it: a `llama-server` started with a single model (`-m`, no router mode) has no `/models/unload`; the panel reports it and says how to restart it.
 - Web search goes through Bing (DuckDuckGo fallback) without an API key: results vary with the availability of those engines.
+- Fantastic Loader input: the media comes from the Fantastic H3 Media Loader read in the graph at send time (cropping, mirroring, rotation and resizing done in the loader are not applied to the chat copy; trim and enabled yes). Runs of the builder that happen before the panel loaded its config are not captured. Without an audio/video model, the model gets up to 3 still frames per video and the Whisper transcription of the audio. With Gemma 4 set, it gets the frames plus the raw WAV audio.
+- Audio/video routing: Gemma 4 E4B is a small 4B model; use it to describe or transcribe the media, and keep the 27B Ternary-Bonsai for writing long prompts. Audio is capped at 120 s per item.
 - Silence detection depends on the microphone and the room noise: tune it with the threshold.
 - The cut-out reloads BiRefNet for every image (~15 s per image): that is the price for not holding its VRAM between two pictures.
 
@@ -277,8 +326,8 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 
 | Symptom | What to check |
 |---|---|
-| No model in the list | click ▶ to start the server, or check the address and port (9931 by default) |
-| "Server unreachable" | check the port in ⚙: the Bonsai router listens on 9931 |
+| No model in the list | click `Start Server` to start the server, or check the address and port (9931 by default) |
+| "Server unreachable" | check the port in ⚙: the llama.cpp router listens on 9931 |
 | A new checkbox does not stay checked | restart ComfyUI: the server has not reloaded the new settings yet |
 | Silence is never detected | lower the threshold, and check that the meter bar rises when you speak |
 | Recording cuts in the middle of a sentence | raise the silence threshold |
@@ -289,4 +338,4 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 | Unloading fails (llama.cpp) | the server runs a single model: restart it without `-m`, with `--models-dir` or `--models-preset` |
 | The answer is cut off mid-sentence | raise **Maximum tokens per answer** in ⚙ |
 | Web search returns nothing | try again later: the queried engines are public and keyless |
-| `▶` starts nothing | set the `.bat` path in ⚙: it must end with `.bat`, `.cmd` or `.exe` |
+| `Start Server` starts nothing | set the `.bat` path in ⚙: it must end with `.bat`, `.cmd` or `.exe` |
