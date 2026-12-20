@@ -54,6 +54,7 @@ const I18N = {
     openModels: "📂 Ouvrir le dossier",
     openModelsFailed: "Impossible d'ouvrir le dossier : {0}",
     omniRouting: "Médias vidéo/audio détectés : réponse par {0}",
+    chooseProfile: "Choisissez votre profil",
     profileTitle: "Profil de réponse : texte, image, vidéos H3 de base (auto, T2VA, I2VA, FL2VA, L2VA — sans mode référence) ou vidéo H3 avec référence",
     profileCustom: "Personnalisé (prompt système)",
     profileText: "Texte",
@@ -357,6 +358,7 @@ const I18N = {
     openModels: "📂 Open folder",
     openModelsFailed: "Could not open the folder: {0}",
     omniRouting: "Video/audio media found: answering with {0}",
+    chooseProfile: "Choose your profile",
     profileTitle: "Answer profile: text, image, base H3 videos (auto, T2VA, I2VA, FL2VA, L2VA — no reference mode) or H3 reference video",
     profileCustom: "Custom (system prompt)",
     profileText: "Text",
@@ -783,6 +785,7 @@ function buildPanel() {
       <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-scan-models" data-i18n-title="scanModelsTitle">↻</button>
       <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-unload" data-i18n-title="unloadTitle">⏏</button>
     </div>
+    <div class="tchat_comfy-profile-label" data-i18n="chooseProfile">Choisissez votre profil</div>
     <div class="tchat_comfy-model-row tchat_comfy-profile-row">
       <select id="tchat_comfy-profile" data-i18n-title="profileTitle"></select>
       <input id="tchat_comfy-style" type="text" spellcheck="false" data-i18n-placeholder="stylePlaceholder" data-i18n-title="styleTitle">

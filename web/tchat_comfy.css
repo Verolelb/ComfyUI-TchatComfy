@@ -123,9 +123,30 @@
   cursor: not-allowed;
 }
 
+.tchat_comfy-profile-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 0;
+  color: var(--tchat_comfy-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tchat_comfy-profile-label::before {
+  content: "▸";
+}
+
+.tchat_comfy-profile-row {
+  padding-top: 4px;
+}
+
 .tchat_comfy-profile-row select {
   flex: 0 1 auto;
   max-width: 58%;
+  border-color: color-mix(in srgb, var(--tchat_comfy-accent) 60%, transparent);
+  font-weight: 700;
 }
 
 .tchat_comfy-profile-row input {

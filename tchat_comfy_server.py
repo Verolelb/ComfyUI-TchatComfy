@@ -672,6 +672,11 @@ _UI_TEXT = {
         "audio_empty": "Audio vide.",
         "audio_too_long": "Audio trop long (30 Mo maximum).",
         "audio_invalid_detail": "Audio invalide : {error}",
+        "audio_unsupported": (
+            "Le modèle audio/vidéo a refusé le son : son mmproj n'est pas chargé. Dans ⚙, choisis "
+            "Gemma 4 comme « Modèle audio/vidéo », clique sur ↻ puis redémarre le serveur. Sinon, "
+            "décoche « Fantastic Loader en entrée » : l'audio passera par Whisper en texte."
+        ),
         "whisper_missing": "faster-whisper n'est pas installé dans le Python de ComfyUI.",
         "transcribe_failed": "Transcription impossible : {error}",
         "document_invalid": "Document invalide.",
@@ -734,6 +739,11 @@ _UI_TEXT = {
         "audio_empty": "Empty audio.",
         "audio_too_long": "Audio too long (30 MB maximum).",
         "audio_invalid_detail": "Invalid audio: {error}",
+        "audio_unsupported": (
+            "The audio/video model refused the sound: its mmproj is not loaded. In ⚙, pick Gemma 4 as "
+            "the audio/video model, click ↻, then restart the server. Otherwise untick "
+            "'Fantastic Loader input': the audio goes through Whisper as text."
+        ),
         "whisper_missing": "faster-whisper is not installed in ComfyUI's Python.",
         "transcribe_failed": "Transcription failed: {error}",
         "document_invalid": "Invalid document.",
@@ -972,15 +982,22 @@ async def _resolve_model(session, base_url, requested, config=None):
     raise web.HTTPBadGateway(text=_ui_text("no_model", config))
 
 
-def _error_message(text):
+def _error_message(text, config=None):
     try:
         data = json.loads(text)
     except ValueError:
-        return text[:600]
-    error = data.get("error")
-    if isinstance(error, dict):
-        return error.get("message") or text[:600]
-    return str(error or text)[:600]
+        data = None
+    message = None
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict):
+            message = error.get("message")
+        else:
+            message = error
+    message = str(message or text)[:600]
+    if "audio input is not supported" in message.lower():
+        return _ui_text("audio_unsupported", config or load_config())
+    return message
 
 
 WEB_TOOLS = [
@@ -1251,7 +1268,7 @@ async def _stream_round(
     if upstream.status != 200:
         detail = await upstream.text()
         upstream.release()
-        raise web.HTTPBadGateway(text=_error_message(detail))
+        raise web.HTTPBadGateway(text=_error_message(detail, config))
 
     content_parts = []
     calls = {}
