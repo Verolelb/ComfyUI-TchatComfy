@@ -97,7 +97,7 @@ Tant qu'aucun fichier `.gguf` n'est présent dans le dossier des modèles, le pa
 - en option, **Gemma 4 E4B** (analyse vidéo et audio) en version **Normal** ou **Heretic**, avec son `mmproj` BF16 (~6,0 ou ~6,3 Go) ; il est réglé ensuite comme modèle audio/vidéo ;
 - ou n'importe quel dépôt **Hugging Face** : colle une adresse `owner/repo` ou un lien `https://huggingface.co/...`, liste ses fichiers `.gguf` et choisis ceux à télécharger. Un jeton est disponible pour les dépôts protégés.
 
-Le téléchargement écrit les fichiers dans le dossier des modèles, refait `tchat_comfy.ini` puis démarre le serveur. Une barre de progression montre le pourcentage et la taille faite, pour les modèles comme pour llama.cpp. L'écran se rouvre à tout moment depuis ⚙ (**⬇ Télécharger un modèle…**).
+Le téléchargement écrit les fichiers dans un sous-dossier du dossier des modèles portant le nom du dépôt (par exemple `ComfyUI/models/TchatComfy/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-GGUF`), pour que chaque modèle garde son propre `mmproj`, refait `tchat_comfy.ini` puis démarre le serveur. `↻` lit aussi les fichiers `.gguf` déjà placés directement dans le dossier des modèles ou dans ses sous-dossiers. Une barre de progression verte montre le pourcentage et la taille faite, pour les modèles comme pour llama.cpp. Un clic sur télécharger pendant un autre téléchargement met les fichiers en attente : ils partent à la fin de celui en cours. Après **Lister les fichiers** sur un dépôt Hugging Face, un conseil indique le fichier qui tient sur la carte détectée. L'écran se rouvre à tout moment depuis ⚙ (**⬇ Télécharger un modèle…**).
 
 ## Démarrage rapide
 

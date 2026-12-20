@@ -121,6 +121,18 @@ const I18N = {
     setupLlamaInstalling: "Installation de llama.cpp PrismML…",
     serverNoAnswer:
       "Le serveur a été lancé mais ne répond pas encore. Regarde la fenêtre « Serveur LLM » : un message d'erreur y est peut-être affiché.",
+    setupIntro:
+      "Merci de configurer Tchat Comfy avant la première utilisation. Choisis la langue, installe le serveur et télécharge un modèle : tout se fait ici.",
+    setupMainHint:
+      "C'est une proposition selon ta carte : tu peux choisir un autre modèle ci-dessous (Normal ou Heretic, autre poids).",
+    setupQueued:
+      "Téléchargement en attente : {0} fichier(s) partiront après celui en cours.",
+    setupHfAdvice:
+      "Conseil pour ta carte ({0} Go de VRAM) : {1} (~{2}) passe avec une marge. Prends aussi le fichier mmproj du dépôt s'il existe.",
+    setupHfAdviceSmall:
+      "Conseil pour ta carte ({0} Go de VRAM) : aucun fichier ne tient avec une marge. Le plus petit est {1} (~{2}) ; vise un quant Q4 ou moins.",
+    setupHfAdviceNoGpu:
+      "Conseil : aucun GPU CUDA détecté. Le plus petit fichier est {0} (~{1}) ; prends-le, ou un modèle plus petit.",
     maxImagesLabel: "Images maximum par message",
     maxDocumentsLabel: "Documents maximum par message",
     maxDocumentsHint: "Chaque document reste limité à 20 Mo et 60 000 caractères.",
@@ -412,6 +424,17 @@ const I18N = {
     setupLlamaInstalling: "Installing llama.cpp PrismML…",
     serverNoAnswer:
       "The server was started but does not answer yet. Check the « Serveur LLM » window: an error message may be shown there.",
+    setupIntro:
+      "Thank you for setting up Tchat Comfy before first use. Pick the language, install the server and download a model: everything happens here.",
+    setupMainHint:
+      "This is a suggestion for your card: you can pick another model below (Normal or Heretic, another weight).",
+    setupQueued: "Download queued: {0} file(s) will start after the current download.",
+    setupHfAdvice:
+      "Advice for your card ({0} GB of VRAM): {1} (~{2}) fits with room to spare. Also add the repository's mmproj file if it has one.",
+    setupHfAdviceSmall:
+      "Advice for your card ({0} GB of VRAM): no file fits with room to spare. The smallest is {1} (~{2}); prefer a lighter quant (Q4 or lower).",
+    setupHfAdviceNoGpu:
+      "Advice: no CUDA GPU detected. The smallest file is {0} (~{1}); pick it, or a smaller model.",
     maxImagesLabel: "Maximum images per message",
     maxDocumentsLabel: "Maximum documents per message",
     maxDocumentsHint: "Each document stays limited to 20 MB and 60,000 characters.",
@@ -724,7 +747,8 @@ function loadStylesheet() {
   const link = document.createElement("link");
   link.id = "tchat_comfy-chat-style";
   link.rel = "stylesheet";
-  link.href = new URL("./tchat_comfy.css", import.meta.url).href;
+  // The query string forces a fresh stylesheet after an update.
+  link.href = new URL("./tchat_comfy.css", import.meta.url).href + "?v=" + Date.now();
   document.head.appendChild(link);
 }
 
@@ -940,6 +964,9 @@ function buildPanel() {
       </div>
     </div>
     <div id="tchat_comfy-setup" class="tchat_comfy-hidden">
+      <div class="tchat_comfy-setup-intro" data-i18n="setupIntro">Merci de configurer Tchat Comfy avant la première utilisation. Choisis la langue, installe le serveur et télécharge un modèle : tout se fait ici.</div>
+      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-progress"></div>
+      <div class="tchat_comfy-progress" id="tchat_comfy-setup-bar" style="display: none"><div class="tchat_comfy-progress-fill" id="tchat_comfy-setup-bar-fill"></div></div>
       <label>
         <span data-i18n="interfaceLanguage">Interface language</span>
         <select id="tchat_comfy-setup-lang">
@@ -962,6 +989,7 @@ function buildPanel() {
       </div>
       <div class="tchat_comfy-settings-title" data-i18n="setupTitle">Premiers pas : aucun modèle trouvé</div>
       <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-gpu"></div>
+      <div class="tchat_comfy-cfg-hint" data-i18n="setupMainHint">C'est une proposition selon ta carte : tu peux choisir un autre modèle ci-dessous (Normal ou Heretic, autre poids).</div>
       <label>
         <span data-i18n="setupMainModel">Modèle principal (Bonsai 27B, texte et images)</span>
         <select id="tchat_comfy-setup-bonsai"></select>
@@ -984,8 +1012,6 @@ function buildPanel() {
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-setup-download" data-i18n="setupDownload">Télécharger</button>
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-setup-close" data-i18n="close">Fermer</button>
       </div>
-      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-progress"></div>
-      <div class="tchat_comfy-progress tchat_comfy-hidden" id="tchat_comfy-setup-bar"><div class="tchat_comfy-progress-fill" id="tchat_comfy-setup-bar-fill"></div></div>
       <div class="tchat_comfy-settings-title" data-i18n="setupHfTitle">Ou depuis une adresse Hugging Face</div>
       <label>
         <span data-i18n="setupHfRepo">Dépôt Hugging Face (owner/repo ou lien)</span>
@@ -999,6 +1025,7 @@ function buildPanel() {
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-setup-list" data-i18n="setupHfList">Lister les fichiers</button>
       </div>
       <select id="tchat_comfy-setup-files" size="6" multiple></select>
+      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-hf-advice"></div>
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-setup-hf-download" data-i18n="setupHfDownload">Télécharger la sélection</button>
       </div>
@@ -1324,6 +1351,8 @@ function bindEvents() {
 function openPanel() {
   state.els.panel.classList.remove("tchat_comfy-hidden");
   updateTargetLabel();
+  // Open the First steps screen at once, without waiting for the model list.
+  if (!state.setupChecked) void checkFirstRun();
   if (!state.loaded) loadConfig();
   setTimeout(() => state.els.input.focus(), 50);
 }
@@ -1432,6 +1461,7 @@ async function loadConfig() {
       state.config.model = state.models[0].id;
     }
     applyLanguage();
+    if (state.setup) renderSetup();
     renderModels();
     fillSettings();
     updateWebButton();
@@ -2034,13 +2064,22 @@ async function startDownload(jobs, token) {
     if (!response.ok) throw new Error(data.error || response.statusText);
     if (token && state.config) state.config.hf_token = token;
     state.setupJob = "models";
-    setStatus(t("setupDownloading"));
+    if (data.queued) {
+      // Another download is running: these files wait for it.
+      const message = t("setupQueued", jobs.length);
+      setStatus(message);
+      toast("info", message);
+    } else {
+      setStatus(t("setupDownloading"));
+    }
     startSetupPolling();
   } catch (error) {
     state.setupJob = "";
+    toast("error", t("setupDownloadFailed", error.message || error));
+  } finally {
+    // The buttons stay usable: a click during a download queues the files.
     offerButton.disabled = false;
     hfButton.disabled = false;
-    toast("error", t("setupDownloadFailed", error.message || error));
   }
 }
 
@@ -2082,11 +2121,12 @@ async function setupInstallLlama() {
   }
 }
 
-function updateSetupBar(percent, visible) {
+function updateSetupBar(percent, visible, unknown) {
   const bar = document.getElementById("tchat_comfy-setup-bar");
   const fill = document.getElementById("tchat_comfy-setup-bar-fill");
   if (!bar || !fill) return;
-  bar.classList.toggle("tchat_comfy-hidden", !visible);
+  bar.style.display = visible ? "block" : "none";
+  bar.classList.toggle("tchat_comfy-progress-unknown", !!visible && !!unknown);
   fill.style.width = `${Math.max(0, Math.min(100, percent || 0))}%`;
 }
 
@@ -2115,7 +2155,7 @@ function updateSetupProgress(download) {
       sizeLabel(download.total_done),
       sizeLabel(download.total_size)
     );
-    updateSetupBar(percent, true);
+    updateSetupBar(percent, true, !(download.total_size > 0));
     return;
   }
   updateSetupBar(0, false);
@@ -2191,10 +2231,37 @@ async function setupListHfFiles() {
     }
     if (token && state.config) state.config.hf_token = token;
     setStatus(t("setupHfFound", data.repo || repoInput.value.trim(), state.setupFiles.length));
+    updateHfAdvice(state.setupFiles);
   } catch (error) {
     toast("error", t("setupHfFailed", error.message || error));
   } finally {
     button.disabled = false;
+  }
+}
+
+function updateHfAdvice(files) {
+  const box = document.getElementById("tchat_comfy-setup-hf-advice");
+  if (!box) return;
+  if (!files || !files.length) {
+    box.textContent = "";
+    return;
+  }
+  const sorted = files.slice().sort((a, b) => (a.size || 0) - (b.size || 0));
+  const smallest = sorted[0];
+  const vramMb = Number(state.setup?.vram_mb) || 0;
+  if (vramMb <= 0) {
+    box.textContent = t("setupHfAdviceNoGpu", smallest.path, sizeLabel(smallest.size));
+    return;
+  }
+  const vramGb = Math.round(vramMb / 1024);
+  // Keep about 38% of the VRAM for the context, the projector and ComfyUI.
+  const budget = vramMb * 0.62 * 1024 * 1024;
+  const fit = sorted.filter((file) => file.size > 0 && file.size <= budget);
+  const pick = fit.length ? fit[fit.length - 1] : null;
+  if (pick) {
+    box.textContent = t("setupHfAdvice", vramGb, pick.path, sizeLabel(pick.size));
+  } else {
+    box.textContent = t("setupHfAdviceSmall", vramGb, smallest.path, sizeLabel(smallest.size));
   }
 }
 
@@ -3962,6 +4029,7 @@ app.registerExtension({
     buildPanel();
     state.els.panel.classList.add("tchat_comfy-hidden");
     renderMessages();
+    void checkFirstRun();
     api.addEventListener("execution_success", () => {
       if (state.repeat?.busy) {
         state.repeat.pending = true;

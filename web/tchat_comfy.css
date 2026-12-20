@@ -756,19 +756,42 @@
 }
 
 
+.tchat_comfy-setup-intro {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--tchat_comfy-fg);
+}
+
 .tchat_comfy-progress {
-  height: 8px;
+  height: 10px;
   width: 100%;
-  margin: 4px 0 8px;
+  margin: 2px 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--tchat_comfy-fg) 14%, transparent);
+  background: rgba(255, 255, 255, 0.10);
   overflow: hidden;
+  flex: 0 0 auto;
 }
 
 .tchat_comfy-progress-fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: var(--tchat_comfy-accent-strong);
+  background: linear-gradient(90deg, #2ea043, #56d364);
+  box-shadow: 0 0 8px rgba(63, 185, 80, 0.6);
   transition: width 0.3s ease;
+}
+
+.tchat_comfy-progress-unknown .tchat_comfy-progress-fill {
+  width: 35% !important;
+  animation: tchat_comfy-slide 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes tchat_comfy-slide {
+  from {
+    margin-left: 0%;
+  }
+  to {
+    margin-left: 65%;
+  }
 }

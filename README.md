@@ -97,7 +97,7 @@ While the models folder holds no `.gguf` file, the panel opens the **First steps
 - optionally **Gemma 4 E4B** (video and audio analysis), **Normal** or **Heretic**, with its BF16 `mmproj` (~6.0 or ~6.3 GB); it is then set as the audio/video model;
 - or any **Hugging Face** repository: paste an `owner/repo` address or a `https://huggingface.co/...` link, list its `.gguf` files and pick the ones to download. A token field is there for protected repositories.
 
-The download writes the files into the models folder, rewrites `tchat_comfy.ini` and starts the server. A progress bar shows the percent and the size done, for the models and for llama.cpp. The screen opens again at any time from ⚙ (**⬇ Download a model…**).
+The download writes the files into a subfolder of the models folder named after the repository (for example `ComfyUI/models/TchatComfy/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-GGUF`), so each model keeps its own `mmproj` file, rewrites `tchat_comfy.ini` and starts the server. `↻` also reads the existing `.gguf` files placed directly in the models folder or in its subfolders. A green progress bar shows the percent and the size done, for the models and for llama.cpp. A click on download while another download runs puts the files in a queue: they start when the current one ends. After **List the files** on a Hugging Face repository, a hint points at the file that fits the detected card. The screen opens again at any time from ⚙ (**⬇ Download a model…**).
 
 ## Quick start
 

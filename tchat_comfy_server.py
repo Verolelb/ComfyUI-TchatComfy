@@ -1995,8 +1995,15 @@ async def tchat_comfy_launch(request):
     return web.json_response({"pid": process.pid, "script": path, "running": False})
 
 
-def _scan_presets(folder):
-    """One preset per model file, the mmproj file being the vision projector."""
+def _repo_folder(repo):
+    """Subfolder of the models folder that holds one repository's files."""
+    name = str(repo or "").strip().strip("/").split("/")[-1]
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._-")
+    return name or "model"
+
+
+def _presets_in_folder(folder, in_subfolder):
+    """One preset per model file of one folder, its mmproj taken in the same folder."""
     names = sorted(
         name
         for name in os.listdir(folder)
@@ -2005,13 +2012,16 @@ def _scan_presets(folder):
     if not names:
         return []
     stems = [os.path.splitext(name)[0] for name in names]
-    prefix = os.path.commonprefix(stems)
-    prefix = prefix[: prefix.rfind("-") + 1] if "-" in prefix else ""
+    prefix = ""
+    if not in_subfolder:
+        prefix = os.path.commonprefix(stems)
+        prefix = prefix[: prefix.rfind("-") + 1] if "-" in prefix else ""
     projectors = sorted(
         os.path.join(folder, name)
         for name in os.listdir(folder)
         if name.lower().endswith(".gguf") and "mmproj" in name.lower()
     )
+
     def projector_for(stem):
         """Pick the mmproj whose name shares the most with this model."""
         if len(projectors) == 1:
@@ -2038,6 +2048,21 @@ def _scan_presets(folder):
                 "mmproj": projector_for(stem),
             }
         )
+    return presets
+
+
+def _scan_presets(folder):
+    """Presets from the models folder and from each of its subfolders."""
+    if not os.path.isdir(folder):
+        return []
+    presets = _presets_in_folder(folder, False)
+    subfolders = sorted(
+        name
+        for name in os.listdir(folder)
+        if os.path.isdir(os.path.join(folder, name)) and not name.startswith(".")
+    )
+    for subfolder in subfolders:
+        presets.extend(_presets_in_folder(os.path.join(folder, subfolder), True))
     return presets
 
 
@@ -2259,6 +2284,8 @@ _DOWNLOAD = {
     "total_done": 0,
     "total_size": 0,
 }
+# Extra batches asked while a download runs: they start when the current one ends.
+_DOWNLOAD_QUEUE = []
 
 
 def _download_set(**values):
@@ -2272,48 +2299,66 @@ def _download_state():
 
 
 def _download_worker(jobs, token, folder):
-    """Download GGUF files to the models folder, one after the other."""
-    total_size = sum(int(job.get("size") or 0) for job in jobs)
-    done_before = 0
-    _download_set(done=False, error="", index=0, total_done=0, total_size=total_size)
+    """Download GGUF files to the models folder, one after the other, then any queued batch."""
     try:
-        for index, job in enumerate(jobs):
-            name = os.path.basename(job["path"])
-            dest = os.path.join(folder, name)
-            part = dest + ".part"
-            wanted = int(job.get("size") or 0)
-            if os.path.isfile(dest) and os.path.getsize(dest) > 0 and (
-                wanted <= 0 or os.path.getsize(dest) == wanted
-            ):
-                done_before += os.path.getsize(dest)
-                _download_set(
-                    index=index, name=name, file_done=wanted, file_total=wanted, total_done=done_before
+        while jobs:
+            total_size = sum(int(job.get("size") or 0) for job in jobs)
+            done_before = 0
+            _download_set(done=False, error="", index=0, total_done=0, total_size=total_size)
+            for index, job in enumerate(jobs):
+                name = os.path.basename(job["path"])
+                # One subfolder per repository, so a model keeps its own mmproj.
+                repo_dir = os.path.join(folder, _repo_folder(job.get("repo")))
+                os.makedirs(repo_dir, exist_ok=True)
+                dest = os.path.join(repo_dir, name)
+                part = dest + ".part"
+                wanted = int(job.get("size") or 0)
+                if os.path.isfile(dest) and os.path.getsize(dest) > 0 and (
+                    wanted <= 0 or os.path.getsize(dest) == wanted
+                ):
+                    done_before += os.path.getsize(dest)
+                    _download_set(
+                        index=index, name=name, file_done=wanted, file_total=wanted, total_done=done_before
+                    )
+                    continue
+                url = "https://huggingface.co/%s/resolve/main/%s" % (
+                    job["repo"],
+                    urllib.parse.quote(job["path"]),
                 )
-                continue
-            url = "https://huggingface.co/%s/resolve/main/%s" % (
-                job["repo"],
-                urllib.parse.quote(job["path"]),
-            )
-            headers = {"User-Agent": "ComfyUI-TchatComfy"}
-            if token:
-                headers["Authorization"] = "Bearer " + token
-            request = urllib.request.Request(url, headers=headers)
-            _download_set(index=index, name=name, file_done=0, file_total=wanted, total_done=done_before)
-            done = 0
-            with urllib.request.urlopen(request, timeout=60) as response, open(part, "wb") as handle:
-                length = int(response.headers.get("Content-Length") or wanted or 0)
-                if length:
-                    _download_set(file_total=length)
-                while True:
-                    chunk = response.read(1024 * 512)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    done += len(chunk)
-                    _download_set(file_done=done, total_done=done_before + done)
-            os.replace(part, dest)
-            done_before += done
-        _download_set(total_done=total_size or done_before, file_done=0)
+                headers = {"User-Agent": "ComfyUI-TchatComfy"}
+                if token:
+                    headers["Authorization"] = "Bearer " + token
+                request = urllib.request.Request(url, headers=headers)
+                _download_set(index=index, name=name, file_done=0, file_total=wanted, total_done=done_before)
+                done = 0
+                with urllib.request.urlopen(request, timeout=60) as response, open(part, "wb") as handle:
+                    length = int(response.headers.get("Content-Length") or wanted or 0)
+                    if length:
+                        _download_set(file_total=length)
+                    while True:
+                        chunk = response.read(1024 * 512)
+                        if not chunk:
+                            break
+                        handle.write(chunk)
+                        done += len(chunk)
+                        _download_set(file_done=done, total_done=done_before + done)
+                os.replace(part, dest)
+                done_before += done
+            _download_set(total_done=total_size or done_before, file_done=0)
+            with _DOWNLOAD_LOCK:
+                jobs = _DOWNLOAD_QUEUE.pop(0) if _DOWNLOAD_QUEUE else []
+            if jobs:
+                _download_set(
+                    done=False,
+                    error="",
+                    index=0,
+                    count=len(jobs),
+                    name=os.path.basename(jobs[0]["path"]),
+                    file_done=0,
+                    file_total=0,
+                    total_done=0,
+                    total_size=sum(int(job.get("size") or 0) for job in jobs),
+                )
         # Refresh the router presets so the new files show up in the panel.
         presets = _scan_presets(folder)
         if presets:
@@ -2330,10 +2375,14 @@ def _download_worker(jobs, token, folder):
                 save_config(patch)
         _download_set(active=False, done=True, error="", name="")
     except urllib.error.HTTPError as exc:
+        with _DOWNLOAD_LOCK:
+            _DOWNLOAD_QUEUE.clear()
         key = "hf_gated" if exc.code in (401, 403) else "download_failed"
-        _download_set(active=False, error=_ui_text(key, load_config(), error=str(exc)))
+        _download_set(active=False, done=False, error=_ui_text(key, load_config(), error=str(exc)))
     except Exception as exc:  # noqa: BLE001 - report any download error to the panel
-        _download_set(active=False, error=_ui_text("download_failed", load_config(), error=str(exc)))
+        with _DOWNLOAD_LOCK:
+            _DOWNLOAD_QUEUE.clear()
+        _download_set(active=False, done=False, error=_ui_text("download_failed", load_config(), error=str(exc)))
 
 
 _LLAMA_DIR = os.path.join(_NODE_DIR, "launcher", "llama-prism")
@@ -2619,7 +2668,11 @@ async def tchat_comfy_download_models(request):
         return web.json_response({"error": _ui_text("download_invalid", config)}, status=400)
     with _DOWNLOAD_LOCK:
         if _DOWNLOAD["active"]:
-            return web.json_response({"error": _ui_text("hf_busy", config)}, status=409)
+            # One download at a time: the extra files wait for the running one to end.
+            if len(_DOWNLOAD_QUEUE) >= 5:
+                return web.json_response({"error": _ui_text("hf_busy", config)}, status=409)
+            _DOWNLOAD_QUEUE.append(jobs)
+            return web.json_response({"started": False, "queued": True, "count": len(jobs)})
         _DOWNLOAD.update(
             {
                 "active": True,
