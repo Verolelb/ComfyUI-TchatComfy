@@ -46,6 +46,15 @@ const I18N = {
     h3InputHint:
       "Ajoute au message les médias sortis de Fantastic H3 (Prompt Builder ou Media Loader) : images, quelques images fixes des vidéos, et audio transcrit en texte.",
     h3Attaching: "Récupération des médias Fantastic Loader…",
+    fantasticAsk: "Utiliser Fantastic :",
+    fantasticYes: "oui",
+    fantasticNo: "non",
+    fantasticRepoTitle: "Voir le dépôt GitHub de Fantastic",
+    fantasticRepoBtn: "GitHub",
+    fantasticPopupTitle: "Fantastic H3 Prompt Builder",
+    fantasticPopupText:
+      "Fantastic H3 Prompt Builder est un ensemble de nodes ComfyUI pour écrire les prompts vidéo MiniMax H3 et gérer les images, vidéos et audio de référence. Coché, Tchat Comfy ajoute ses médias au message.",
+    fantasticPopupOpen: "Ouvrir sur GitHub",
     h3AudioName: "{0} (transcription)",
     omniModel: "Modèle audio/vidéo (Gemma 4)",
     omniModelHint:
@@ -184,6 +193,8 @@ const I18N = {
     lmStudioHint: "{0} — le serveur est prêt, ou clique sur Start Server pour le démarrer.",
     lmStudioUnreachable: "Serveur injoignable : {0} — clique sur Start Server pour le démarrer.",
     startServer: "Start Server",
+    serverRunning: "Serveur allumé",
+    serverRunningTitle: "Le serveur de modèles répond.",
     serverNotStartedAlert: "Le serveur de modèles n'est pas démarré. Clique sur Start Server pour le lancer.",
     webEnabledStatus: "Recherche Internet activée",
     webDisabledStatus: "Recherche Internet désactivée",
@@ -350,6 +361,15 @@ const I18N = {
     h3InputHint:
       "Adds the media coming out of Fantastic H3 (Prompt Builder or Media Loader) to the message: images, a few still frames of videos, and audio transcribed to text.",
     h3Attaching: "Fetching Fantastic Loader media…",
+    fantasticAsk: "Use Fantastic:",
+    fantasticYes: "yes",
+    fantasticNo: "no",
+    fantasticRepoTitle: "Show the Fantastic GitHub repository",
+    fantasticRepoBtn: "GitHub",
+    fantasticPopupTitle: "Fantastic H3 Prompt Builder",
+    fantasticPopupText:
+      "Fantastic H3 Prompt Builder is a set of ComfyUI nodes to write MiniMax H3 video prompts and manage reference pictures, videos and audio. When checked, Tchat Comfy adds its media to the message.",
+    fantasticPopupOpen: "Open on GitHub",
     h3AudioName: "{0} (transcription)",
     omniModel: "Audio/video model (Gemma 4)",
     omniModelHint:
@@ -487,6 +507,8 @@ const I18N = {
     lmStudioHint: "{0} — the server is ready, or click Start Server to start it.",
     lmStudioUnreachable: "Server unreachable: {0} — click Start Server to start it.",
     startServer: "Start Server",
+    serverRunning: "Server running",
+    serverRunningTitle: "The model server answers.",
     serverNotStartedAlert: "The model server is not started. Click Start Server to start it.",
     webEnabledStatus: "Web search enabled",
     webDisabledStatus: "Web search disabled",
@@ -709,6 +731,7 @@ const state = {
   setupPoll: null,
   setupChecked: false,
   setupJob: "",
+  serverUp: false,
 };
 
 function language() {
@@ -793,6 +816,14 @@ function buildPanel() {
     <div class="tchat_comfy-model-row tchat_comfy-prompt-row" id="tchat_comfy-prompt-row">
       <select id="tchat_comfy-prompt-select" data-i18n-title="promptSelectTitle"></select>
     </div>
+    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-fantastic-row" data-i18n-title="h3InputHint">
+      <label class="tchat_comfy-fantastic-toggle">
+        <input type="checkbox" id="tchat_comfy-fantastic-top">
+        <span data-i18n="fantasticAsk">Utiliser Fantastic :</span>
+        <span class="tchat_comfy-fantastic-state" id="tchat_comfy-fantastic-state">non</span>
+      </label>
+      <button type="button" class="tchat_comfy-fantastic-repo" id="tchat_comfy-fantastic-repo" data-i18n-title="fantasticRepoTitle" data-i18n="fantasticRepoBtn">GitHub</button>
+    </div>
     <div id="tchat_comfy-messages"></div>
     <div id="tchat_comfy-attachments"></div>
     <div class="tchat_comfy-status" id="tchat_comfy-status"></div>
@@ -837,6 +868,17 @@ function buildPanel() {
         <button type="button" class="tchat_comfy-btn tchat_comfy-stop" id="tchat_comfy-stop" data-i18n-title="stopTitle">⏹</button>
         <button type="button" class="tchat_comfy-btn tchat_comfy-run" id="tchat_comfy-run" data-i18n-title="runTitle">⚡ Run</button>
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-send" data-i18n="send">Envoyer</button>
+      </div>
+    </div>
+    <div id="tchat_comfy-fantastic-popup" class="tchat_comfy-popup tchat_comfy-hidden">
+      <div class="tchat_comfy-popup-card">
+        <div class="tchat_comfy-popup-title" data-i18n="fantasticPopupTitle">Fantastic H3 Prompt Builder</div>
+        <div class="tchat_comfy-popup-text" data-i18n="fantasticPopupText"></div>
+        <a class="tchat_comfy-popup-link" href="https://github.com/Adudeguyman/ComfyUI-Fantastic-MiniMaxH3-PromptBuilder" target="_blank" rel="noopener noreferrer">https://github.com/Adudeguyman/ComfyUI-Fantastic-MiniMaxH3-PromptBuilder</a>
+        <div class="tchat_comfy-settings-actions">
+          <a class="tchat_comfy-btn tchat_comfy-send" href="https://github.com/Adudeguyman/ComfyUI-Fantastic-MiniMaxH3-PromptBuilder" target="_blank" rel="noopener noreferrer" data-i18n="fantasticPopupOpen">Ouvrir sur GitHub</a>
+          <button type="button" class="tchat_comfy-btn" id="tchat_comfy-fantastic-popup-close" data-i18n="close">Fermer</button>
+        </div>
       </div>
     </div>
     <div id="tchat_comfy-settings" class="tchat_comfy-hidden">
@@ -968,8 +1010,10 @@ function buildPanel() {
     </div>
     <div id="tchat_comfy-setup" class="tchat_comfy-hidden">
       <div class="tchat_comfy-setup-intro" data-i18n="setupIntro">Merci de configurer Tchat Comfy avant la première utilisation. Choisis la langue, installe le serveur et télécharge un modèle : tout se fait ici.</div>
-      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-progress"></div>
-      <div class="tchat_comfy-progress" id="tchat_comfy-setup-bar" style="display: none"><div class="tchat_comfy-progress-fill" id="tchat_comfy-setup-bar-fill"></div></div>
+      <div class="tchat_comfy-setup-progress" id="tchat_comfy-setup-progress-box">
+        <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-progress"></div>
+        <div class="tchat_comfy-progress" id="tchat_comfy-setup-bar" style="display: none"><div class="tchat_comfy-progress-fill" id="tchat_comfy-setup-bar-fill"></div></div>
+      </div>
       <label>
         <span data-i18n="interfaceLanguage">Interface language</span>
         <select id="tchat_comfy-setup-lang">
@@ -1128,6 +1172,8 @@ function applyLanguage() {
   }
 
   updateWebButton();
+  updateServerButton();
+  syncH3Checkboxes();
   updateTokenCounter(lastAssistantMessage());
   if (state.messages.length && !state.busy) renderMessages();
   applyNodeLanguage();
@@ -1285,12 +1331,28 @@ function bindEvents() {
   els.resize?.addEventListener("change", () => {
     void shrinkAttachments();
   });
+  const topH3 = document.getElementById("tchat_comfy-fantastic-top");
+  topH3?.addEventListener("change", () => {
+    const enabled = topH3.checked;
+    if (state.config) state.config.h3_input = enabled;
+    syncH3Checkboxes();
+    if (state.config) void saveConfig({ h3_input: enabled });
+  });
   els.h3Input?.addEventListener("change", () => {
     const enabled = els.h3Input.checked;
     if (state.config) state.config.h3_input = enabled;
-    const cfg = document.getElementById("tchat_comfy-cfg-h3");
-    if (cfg) cfg.checked = enabled;
+    syncH3Checkboxes();
     if (state.config) void saveConfig({ h3_input: enabled });
+  });
+  const fantasticPopup = document.getElementById("tchat_comfy-fantastic-popup");
+  document.getElementById("tchat_comfy-fantastic-repo")?.addEventListener("click", () => {
+    fantasticPopup?.classList.remove("tchat_comfy-hidden");
+  });
+  document.getElementById("tchat_comfy-fantastic-popup-close")?.addEventListener("click", () => {
+    fantasticPopup?.classList.add("tchat_comfy-hidden");
+  });
+  fantasticPopup?.addEventListener("click", (event) => {
+    if (event.target === fantasticPopup) fantasticPopup.classList.add("tchat_comfy-hidden");
   });
   els.resizeMp?.addEventListener("change", () => {
     const value = Number(els.resizeMp.value);
@@ -1357,6 +1419,7 @@ function openPanel() {
   // Open the First steps screen at once, without waiting for the model list.
   if (!state.setupChecked) void checkFirstRun();
   if (!state.loaded) loadConfig();
+  else void refreshModels();
   setTimeout(() => state.els.input.focus(), 50);
 }
 
@@ -1460,6 +1523,8 @@ async function loadConfig() {
     state.config = data.config;
     state.models = data.models || [];
     state.loaded = true;
+    state.serverUp = !data.error;
+    updateServerButton();
     if (!state.config.model && state.models.length) {
       state.config.model = state.models[0].id;
     }
@@ -1477,6 +1542,8 @@ async function loadConfig() {
         : t("modelsCount", state.models.length)
     );
   } catch (error) {
+    state.serverUp = false;
+    updateServerButton();
     setStatus(t("lmStudioUnreachable", error.message || error));
   }
 }
@@ -1525,6 +1592,15 @@ function syncH3Checkboxes() {
   if (state.els?.h3Input) state.els.h3Input.checked = enabled;
   const cfg = document.getElementById("tchat_comfy-cfg-h3");
   if (cfg) cfg.checked = enabled;
+  const top = document.getElementById("tchat_comfy-fantastic-top");
+  if (top) top.checked = enabled;
+  const stateLabel = document.getElementById("tchat_comfy-fantastic-state");
+  if (stateLabel) {
+    stateLabel.textContent = t(enabled ? "fantasticYes" : "fantasticNo");
+    stateLabel.classList.toggle("tchat_comfy-fantastic-on", enabled);
+  }
+  const row = document.getElementById("tchat_comfy-fantastic-row");
+  if (row) row.classList.toggle("tchat_comfy-fantastic-active", enabled);
 }
 
 function renderOmniOptions() {
@@ -2136,17 +2212,21 @@ function updateSetupBar(percent, visible, unknown) {
 function updateSetupProgress(download) {
   const box = document.getElementById("tchat_comfy-setup-progress");
   if (!box) return;
+  const wrap = document.getElementById("tchat_comfy-setup-progress-box");
   if (!download) {
     box.textContent = "";
     updateSetupBar(0, false);
+    if (wrap) wrap.classList.add("tchat_comfy-hidden");
     return;
   }
   if (download.error) {
     box.textContent = download.error;
     updateSetupBar(0, false);
+    if (wrap) wrap.classList.remove("tchat_comfy-hidden");
     return;
   }
   if (download.active) {
+    if (wrap) wrap.classList.remove("tchat_comfy-hidden");
     const percent =
       download.total_size > 0 ? Math.min(100, Math.round((download.total_done / download.total_size) * 100)) : 0;
     box.textContent = t(
@@ -2163,6 +2243,7 @@ function updateSetupProgress(download) {
   }
   updateSetupBar(0, false);
   if (download.done) box.textContent = t("setupDone");
+  if (wrap) wrap.classList.toggle("tchat_comfy-hidden", !box.textContent);
 }
 
 function stopSetupPolling() {
@@ -2339,6 +2420,15 @@ async function unloadModel(options = {}) {
   }
 }
 
+function updateServerButton() {
+  const button = state.els?.startServer;
+  if (!button) return;
+  const up = state.serverUp === true;
+  button.classList.toggle("tchat_comfy-server-on", up);
+  button.textContent = up ? t("serverRunning") : t("startServer");
+  button.title = up ? t("serverRunningTitle") : t("startServerTitle");
+}
+
 async function startServer() {
   if (!state.config) {
     toast("warning", t("settingsNotLoaded"));
@@ -2442,6 +2532,8 @@ async function refreshModels() {
     if (!response.ok) return;
     const data = await response.json();
     state.models = data.models || [];
+    state.serverUp = !data.error;
+    updateServerButton();
     renderModels();
   } catch {
     // the list is refreshed on the next successful config load
@@ -3026,11 +3118,19 @@ async function serverReachable() {
     const response = await api.fetchApi("/tchat_comfy/config", { cache: "no-store" });
     if (!response.ok) return false;
     const data = await response.json();
-    if (data.error) return false;
+    if (data.error) {
+      state.serverUp = false;
+      updateServerButton();
+      return false;
+    }
     state.models = data.models || [];
+    state.serverUp = true;
+    updateServerButton();
     renderModels();
     return state.models.length > 0;
   } catch {
+    state.serverUp = false;
+    updateServerButton();
     return false;
   }
 }
