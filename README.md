@@ -1,5 +1,7 @@
 # ComfyUI-TchatComfy
 
+[![☕ Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-PayPal-ffdd00?logo=paypal&logoColor=003087)](https://paypal.me/NicolasDEROUSSEAUX)
+
 [Français](README.fr.md) · **English**
 
 A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible server (LM Studio, Ollama, llama.cpp), accepts text, voice, images and documents, counts the tokens of the whole conversation, and pushes the prompt into a node that runs the workflow.
