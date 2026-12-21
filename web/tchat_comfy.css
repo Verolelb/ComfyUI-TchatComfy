@@ -532,16 +532,15 @@
 }
 
 .tchat_comfy-btn.tchat_comfy-coffee {
-  border-color: color-mix(in srgb, #f5c542 45%, transparent);
-  background: color-mix(in srgb, #f5c542 12%, transparent);
-  color: #f5d67a;
+  border-color: color-mix(in srgb, var(--tchat_comfy-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--tchat_comfy-accent) 16%, transparent);
+  color: var(--tchat_comfy-accent);
   font-weight: 600;
   text-decoration: none;
 }
 
 .tchat_comfy-btn.tchat_comfy-coffee:hover {
-  border-color: #f5c542;
-  color: #ffe9a8;
+  border-color: var(--tchat_comfy-accent);
 }
 
 .tchat_comfy-icon-btn,
