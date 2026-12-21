@@ -93,7 +93,7 @@ CONFIG_DEFAULTS = {
     "hf_token": "",
     "bg_scope": "images",
     "transcribe_model": "small",
-    "transcribe_language": "fr",
+    "transcribe_language": "auto",
     "auto_run": True,
     "auto_send_audio": True,
     "auto_stop_silence": False,
@@ -101,7 +101,9 @@ CONFIG_DEFAULTS = {
     "auto_unload": True,
     "web_enabled": False,
     "h3_input": False,
+    "tchat_input": False,
     "omni_model": "",
+    "omni_audio": True,
     "language": "en",
 }
 
@@ -177,6 +179,7 @@ def load_config():
     config["ctx_size"] = _nearest_ctx(config.get("ctx_size"))
     # Older config.json files have no key here: keep the projector in system RAM.
     config["mmproj_offload"] = config.get("mmproj_offload") is not False
+    config["omni_audio"] = config.get("omni_audio") is not False
     config["profile"] = _clean_profile(config.get("profile"))
     config["profile_styles"] = _clean_styles(config.get("profile_styles"))
     config["h3_duration"] = _clean_duration(config.get("h3_duration"))
@@ -327,6 +330,7 @@ PROFILE_VIDEO_HEADER = """You are an expert MiniMax H3 video prompt writer. Turn
 Task rules:
 - Pick the variant from the input: no picture = T2VA (no alignment line); one picture chosen as the first frame = I2VA; two pictures used as first and last frame = FL2VA; one picture chosen as the last frame = L2VA. The user's wording decides the role of each picture (first frame, last frame, keyframe). When unsure with one picture, use I2VA.
 - Attached media: read the media note in the user message. Pictures supplied by the user can be frames (first frame, last frame, keyframe). Frames extracted from a video show the video to describe: describe that video's subject, action, camera and sound in the target prompt. The attached audio is the sound of the video it belongs to: use it for dialogue, ambience and music; never invent words that are not heard.
+- Transcription documents: a document named "... (transcription)" is the speech-to-text of the attached audio with the same name (for example video_audio_1 for Audio 1). It gives the exact words heard in that audio. Write those words inside <d>[Language] ...</d> in the shot description, with the right speaker (Sx), and keep their original language. Never write dialogue that is not in the audio or in its transcription.
 - Output format: ONLY the prompt fields, in this exact order and nothing else: the alignment/instruction line when the variant needs one (exactly as the guide gives it, followed by one blank line), then integrated_multimodal_description, overall_soundscape, non_diegetic_music. No preamble, no explanation, no markdown fences, no questions. Do not write reference labels (<Picture N>, <Subject N>, <Video N>, <Audio N>) or reference-mode sections in this profile.
 - This profile does NOT cover the full-reference mode (Ref2VA): there are no subject_definitions, summary or retention_analysis sections, and no <Subject N>, <Picture N>, <Video N> or <Audio N> labels. A request that reuses reference pictures, a reference video or a reference audio as assets still stays in the base format here: treat attached pictures only as keyframes and attached video frames and sound only as the video to describe. Full-reference rewrites belong to the H3 reference profile, not to this one.
 - In this profile the extracted video frames and their sound are the target video to describe, not reference assets: describe what is shown and heard without turning it into a reference relationship.
@@ -342,6 +346,7 @@ Critical media distinction:
 - "Frames extracted from a video" are NOT reference pictures and must NEVER be called <Picture N>. They only show the content of the reference video they come from: describe that video through <Video N> (if the target edits, continues or reuses its structure, rhythm or camera) and/or through <Subject N> definitions (people, animals, objects, environment, actions, style taken from that video). Number reference videos in order of appearance. Audio labels <Audio N> are numbered separately.
 - The attached audio is the soundtrack of its source video (or a standalone reference audio): use it to describe the voices, dialogue, ambience and music it contains. A reference video only creates <Audio N> when its audio is copied, referenced, or its sound is clearly reused, as the guide explains.
 - The media note in the user message lists, in order, which attachment is a reference picture, which are video frames and which audio belongs to which video. Follow it strictly.
+- Transcription documents: a document named "... (transcription)" is the speech-to-text of the attached audio with the same name (for example video_audio_1 (transcription) for Audio 1). It gives the exact words heard in that audio. Write those words verbatim inside <d>[Language] ...</d> in detailed_description, with the right speaker (Sx). Do this even when the audio is marked fully_copy or audio reuse: a copied soundtrack still needs its dialogue written. Never write dialogue that is not in the audio or in its transcription.
 
 Task rules:
 - Output ONLY the six sections of the guide, in this order and with these exact headers: subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music. No preamble, no explanation, no markdown fences, no questions.
@@ -569,9 +574,49 @@ def _clean_chat_message(message):
         "content": str(message.get("content") or ""),
         "reasoning": str(message.get("reasoning") or ""),
     }
+    time = message.get("time")
+    if isinstance(time, (int, float)) and time > 0:
+        cleaned["time"] = int(time)
     images = message.get("images")
     if isinstance(images, list) and images:
         cleaned["images"] = [str(url) for url in images if isinstance(url, str)][:64]
+    audios = message.get("audios")
+    if isinstance(audios, list) and audios:
+        kept_audios = [
+            {"name": str(audio.get("name") or "")[:60], "data": audio.get("data")}
+            for audio in audios
+            if isinstance(audio, dict) and isinstance(audio.get("data"), str) and audio.get("data")
+        ][:8]
+        if kept_audios:
+            cleaned["audios"] = kept_audios
+    if message.get("video") is True:
+        cleaned["video"] = True
+    layout = message.get("h3Layout")
+    if isinstance(layout, dict):
+        videos = []
+        for video in layout.get("videos") if isinstance(layout.get("videos"), list) else []:
+            if not isinstance(video, dict):
+                continue
+            entry = {"frames": max(0, int(video.get("frames") or 0)), "audio": None}
+            if isinstance(video.get("audio"), str) and video.get("audio"):
+                entry["audio"] = video.get("audio")[:60]
+            videos.append(entry)
+        audio_layout = []
+        for audio in layout.get("audios") if isinstance(layout.get("audios"), list) else []:
+            if not isinstance(audio, dict):
+                continue
+            entry = {"name": str(audio.get("name") or "")[:60], "video": None}
+            if isinstance(audio.get("video"), (int, float)) and audio.get("video") > 0:
+                entry["video"] = int(audio.get("video"))
+            audio_layout.append(entry)
+        cleaned_layout = {
+            "pictures": max(0, int(layout.get("pictures") or 0)),
+            "videos": videos[:8],
+            "audios": audio_layout[:8],
+        }
+        if isinstance(layout.get("start"), (int, float)) and layout.get("start") >= 0:
+            cleaned_layout["start"] = int(layout.get("start"))
+        cleaned["h3Layout"] = cleaned_layout
     documents = message.get("documents")
     if isinstance(documents, list) and documents:
         cleaned["documents"] = [
@@ -1240,6 +1285,13 @@ def _accumulate_usage(totals, usage):
     totals["rounds"] += 1
 
 
+def _is_omni_model(model, config):
+    """True for the audio/video model (Gemma 4), which thinks too long for chat."""
+    name = str(model or "").lower()
+    omni = str(config.get("omni_model") or "").lower()
+    return bool(name) and ("gemma" in name or (bool(omni) and name == omni))
+
+
 async def _stream_round(
     session, base_url, model, messages, config, tools, response, tool_choice="auto", totals=None, collected=None
 ):
@@ -1253,6 +1305,11 @@ async def _stream_round(
         "stream": True,
         "stream_options": {"include_usage": True},
     }
+    if _is_omni_model(model, config):
+        # Gemma 4 spends thousands of hidden thinking tokens before its answer.
+        # Turn thinking off for it so the reply comes much faster.
+        body["reasoning"] = {"enabled": False}
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = tool_choice
@@ -1264,6 +1321,8 @@ async def _stream_round(
         body.pop("tools", None)
         body.pop("tool_choice", None)
         body.pop("stream_options", None)
+        body.pop("reasoning", None)
+        body.pop("chat_template_kwargs", None)
         upstream = await session.post(url, json=body)
     if upstream.status != 200:
         detail = await upstream.text()
@@ -1538,6 +1597,39 @@ async def tchat_comfy_h3_media_from_loader(request):
     return web.json_response(result)
 
 
+@routes.get("/tchat_comfy/input_media")
+async def tchat_comfy_input_media(request):
+    """Media kept by the Tchat Comfy Input node during the last workflow run."""
+    with _TCHAT_LOCK:
+        data = {
+            "stamp": _TCHAT_CAPTURE["stamp"],
+            "images": list(_TCHAT_CAPTURE["images"]),
+            "audios": list(_TCHAT_CAPTURE["audios"]),
+            "has_video": _TCHAT_CAPTURE["has_video"],
+            "layout": json.loads(json.dumps(_TCHAT_CAPTURE["layout"])),
+        }
+    return web.json_response(data)
+
+
+@routes.post("/tchat_comfy/input_media")
+async def tchat_comfy_input_media_from_graph(request):
+    """Read the media wired into the Tchat Comfy Input node, from the graph."""
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001
+        payload = {}
+    empty = {"stamp": 0, "images": [], "audios": [], "has_video": False, "layout": _empty_h3_layout()}
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list) or not items:
+        return web.json_response(empty)
+    try:
+        result = await asyncio.to_thread(_h3_media_from_items, items)
+    except Exception:  # noqa: BLE001 - keep the panel working even on a bad graph state
+        log.exception("Tchat Comfy: could not read the Tchat Comfy Input node")
+        return web.json_response(empty)
+    return web.json_response(result)
+
+
 @routes.get("/tchat_comfy/config")
 async def tchat_comfy_get_config(request):
     _ensure_h3_hook()
@@ -1605,6 +1697,8 @@ async def tchat_comfy_save_chat_history(request):
 
 _H3_LOCK = threading.Lock()
 _H3_CAPTURE = {"stamp": 0, "images": [], "audios": [], "has_video": False, "layout": {"pictures": 0, "videos": [], "audios": []}}
+_TCHAT_LOCK = threading.Lock()
+_TCHAT_CAPTURE = {"stamp": 0, "images": [], "audios": [], "has_video": False, "layout": {"pictures": 0, "videos": [], "audios": []}}
 _H3_HOOKED = False
 _H3_MAX_IMAGES = 12
 _H3_MAX_FRAMES = 3
@@ -1685,10 +1779,12 @@ def _empty_h3_layout():
     return {"pictures": 0, "videos": [], "audios": []}
 
 
-def _capture_h3_bundle(bundle):
+def _capture_h3_bundle(bundle, store=None, lock=None):
     """Keep the media carried by a Fantastic H3 'references' bundle."""
     if not isinstance(bundle, dict):
         return
+    store = _H3_CAPTURE if store is None else store
+    lock = _H3_LOCK if lock is None else lock
     images = []
     layout = _empty_h3_layout()
     has_video = False
@@ -1742,12 +1838,17 @@ def _capture_h3_bundle(bundle):
                     layout["audios"].append({"name": name, "video": None})
     if not images and not audios:
         return
-    with _H3_LOCK:
-        _H3_CAPTURE["stamp"] += 1
-        _H3_CAPTURE["images"] = images
-        _H3_CAPTURE["audios"] = audios
-        _H3_CAPTURE["has_video"] = has_video
-        _H3_CAPTURE["layout"] = layout
+    with lock:
+        store["stamp"] += 1
+        store["images"] = images
+        store["audios"] = audios
+        store["has_video"] = has_video
+        store["layout"] = layout
+
+
+def capture_tchat_input_bundle(bundle):
+    """Keep the media wired into the Tchat Comfy Input node, for the chat panel."""
+    _capture_h3_bundle(bundle, _TCHAT_CAPTURE, _TCHAT_LOCK)
 
 
 _H3_ITEMS_CACHE = {}
@@ -1927,8 +2028,20 @@ def _h3_media_from_items(items):
     return result
 
 
+def _h3_native_bundle(audios, video_audios):
+    """Audios given to the native MiniMax H3 reference node, grouped like the node inputs."""
+    bundle = {}
+    for key, group in (("audios", audios), ("video_audios", video_audios)):
+        if not isinstance(group, dict):
+            continue
+        items = [group[name] for name in sorted(group.keys()) if isinstance(group[name], dict)]
+        if items:
+            bundle[key] = items
+    return bundle
+
+
 def _ensure_h3_hook():
-    """Wrap the Fantastic H3 builder and media loader to keep their outputs."""
+    """Wrap the Fantastic H3 builder, media loader and native H3 reference node."""
     global _H3_HOOKED
     if _H3_HOOKED:
         return
@@ -1937,6 +2050,25 @@ def _ensure_h3_hook():
     except Exception:  # noqa: BLE001 - outside ComfyUI there is nothing to hook
         return
     mapping = getattr(comfy_nodes, "NODE_CLASS_MAPPINGS", None) or {}
+    native = mapping.get("MiniMaxH3ReferenceToVideo")
+    native_execute = getattr(native, "execute", None) if native is not None else None
+    if native_execute is not None and not getattr(native_execute, "_tchat_comfy_hook", False):
+        def make_native_wrapper(function):
+            def wrapper(cls, *args, **kwargs):
+                result = function(cls, *args, **kwargs)
+                try:
+                    if not load_config().get("h3_input"):
+                        bundle = _h3_native_bundle(kwargs.get("ref_audios"), kwargs.get("ref_video_audios"))
+                        if bundle:
+                            _capture_h3_bundle(bundle)
+                except Exception:  # noqa: BLE001 - never break the workflow run
+                    log.exception("Tchat Comfy: native MiniMax H3 audio capture failed")
+                return result
+
+            wrapper._tchat_comfy_hook = True
+            return wrapper
+
+        native.execute = classmethod(make_native_wrapper(native_execute.__func__))
     targets = (("MiniMaxH3PromptBuilder", "build", True), ("MiniMaxH3MediaLoader", "load", False))
     hooked = False
     for class_name, func_name, is_builder in targets:
@@ -1971,6 +2103,12 @@ def _ensure_h3_hook():
 
 
 _LAUNCHED = {}
+_LAUNCHED_LOGS = {}
+_SERVER_LOG_LIMIT = 200_000
+
+
+def _server_log_path():
+    return os.path.join(_user_data_dir(), "server_log.txt")
 
 
 def _launch_script_path(script):
@@ -1978,6 +2116,28 @@ def _launch_script_path(script):
     if not os.path.isabs(path):
         path = os.path.join(folder_paths.base_path, path)
     return os.path.abspath(path)
+
+
+@routes.get("/tchat_comfy/server_log")
+async def tchat_comfy_server_log(request):
+    """Tail of the model server log, for the chat's terminal popup."""
+    path = _server_log_path()
+    running = any(process.poll() is None for process in _LAUNCHED.values())
+    text = ""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(0, size - _SERVER_LOG_LIMIT))
+            raw = handle.read()
+        text = raw.decode("utf-8", "replace")
+    except FileNotFoundError:
+        text = ""
+    except OSError as exc:
+        text = str(exc)
+    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return web.json_response({"text": text, "running": running, "path": path})
 
 
 @routes.post("/tchat_comfy/launch")
@@ -2126,7 +2286,8 @@ def _write_ini(presets):
 def _start_process(path, config):
     flags = 0
     if os.name == "nt":
-        flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0) | getattr(
+        # No console window: llama-server writes to a log file shown by the chat's terminal icon.
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
             subprocess, "CREATE_NEW_PROCESS_GROUP", 0
         )
     # The launcher reads the context from here, so the panel's 64k / 32k / 16k choice
@@ -2135,14 +2296,39 @@ def _start_process(path, config):
     env["TCHAT_COMFY_CTX"] = str(_nearest_ctx(config.get("ctx_size")))
     # Same for the vision projector: 1 keeps it in system RAM, 0 puts it on the GPU.
     env["TCHAT_COMFY_MMPROJ_OFFLOAD"] = "0" if config.get("mmproj_offload") is False else "1"
+    log_path = _server_log_path()
+    try:
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        log_file = open(log_path, "wb")
+    except OSError:
+        log_file = None
+    previous = _LAUNCHED_LOGS.pop(path, None)
+    if previous is not None:
+        try:
+            previous.close()
+        except OSError:
+            pass
+    output = {}
+    if log_file is not None:
+        output = {"stdout": log_file, "stderr": subprocess.STDOUT}
     try:
         process = subprocess.Popen(
-            [path], cwd=os.path.dirname(path) or None, env=env, creationflags=flags, close_fds=True
+            [path],
+            cwd=os.path.dirname(path) or None,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            creationflags=flags,
+            close_fds=True,
+            **output,
         )
     except OSError as exc:
+        if log_file is not None:
+            log_file.close()
         raise web.HTTPInternalServerError(
             text=_ui_text("launch_failed", config, error=str(exc))
         )
+    if log_file is not None:
+        _LAUNCHED_LOGS[path] = log_file
     _LAUNCHED[path] = process
     return process
 
@@ -2166,7 +2352,7 @@ def _stop_process(process):
 
 @routes.post("/tchat_comfy/open_folder")
 async def tchat_comfy_open_folder(request):
-    """Open the models folder in the operating system's file browser."""
+    """Open the models folder (or the folder given in ``path``) in the file browser."""
     config = load_config()
     try:
         payload = await request.json()
@@ -2174,8 +2360,11 @@ async def tchat_comfy_open_folder(request):
         payload = {}
     if not isinstance(payload, dict):
         payload = {}
-    folder = str(payload.get("models_dir") or config.get("models_dir") or "").strip()
-    folder = _launch_script_path(folder) if folder else _default_models_dir()
+    if payload.get("path"):
+        folder = str(payload.get("path") or "").strip()
+    else:
+        folder = str(payload.get("models_dir") or config.get("models_dir") or "").strip()
+        folder = _launch_script_path(folder) if folder else _default_models_dir()
     if not os.path.isdir(folder):
         return web.json_response(
             {"error": _ui_text("open_folder_missing", config, path=folder)}, status=400
@@ -2916,6 +3105,69 @@ def _extract_document_text(raw, name):
     if suffix == ".docx":
         return _docx_text(raw)
     return _decode_plain_text(raw)
+
+
+def _whisper_models_status():
+    """Installed faster-whisper package and cached model folders (for the settings page)."""
+    try:
+        import faster_whisper
+
+        installed = True
+        version = str(getattr(faster_whisper, "__version__", "") or "")
+    except Exception:  # noqa: BLE001 - shown as missing in the panel
+        installed = False
+        version = ""
+    repos = {
+        "tiny": "Systran/faster-whisper-tiny",
+        "base": "Systran/faster-whisper-base",
+        "small": "Systran/faster-whisper-small",
+        "medium": "Systran/faster-whisper-medium",
+        "large-v3": "Systran/faster-whisper-large-v3",
+    }
+    try:
+        from huggingface_hub import constants
+
+        cache_dir = str(constants.HF_HUB_CACHE)
+    except Exception:  # noqa: BLE001
+        cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub")
+    models = {}
+    for size, repo in repos.items():
+        folder = os.path.join(cache_dir, "models--" + repo.replace("/", "--"))
+        path = ""
+        snapshots = os.path.join(folder, "snapshots")
+        if os.path.isdir(snapshots):
+            try:
+                names = sorted(os.listdir(snapshots))
+            except OSError:
+                names = []
+            for name in names:
+                candidate = os.path.join(snapshots, name)
+                if os.path.isfile(os.path.join(candidate, "model.bin")):
+                    path = candidate
+                    break
+        size_mb = 0.0
+        if os.path.isdir(folder):
+            total = 0
+            for root, _dirs, files in os.walk(folder):
+                for name in files:
+                    try:
+                        total += os.path.getsize(os.path.join(root, name))
+                    except OSError:
+                        pass
+            size_mb = round(total / (1024 * 1024), 1)
+        models[size] = {
+            "repo": repo,
+            "present": bool(path),
+            "path": path,
+            "folder": folder if os.path.isdir(folder) else "",
+            "size_mb": size_mb,
+        }
+    return {"installed": installed, "version": version, "cache_dir": cache_dir, "models": models}
+
+
+@routes.get("/tchat_comfy/whisper_info")
+async def tchat_comfy_whisper_info(request):
+    return web.json_response(await asyncio.to_thread(_whisper_models_status))
 
 
 def _get_whisper_model(size):

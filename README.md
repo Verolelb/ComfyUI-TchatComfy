@@ -36,7 +36,8 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 - **No BG** and **Shrink**, under the input: cut-out of added images with ComfyUI's BiRefNet before sending, and resizing to a megapixel budget (0.5 / 0.8 / 1…) to lighten the upload and the VRAM peak. The **Scope** picker chooses the images concerned: added or reference pictures, frames extracted from the video, or both.
 - Documents: ＋ button to attach **PDF**, **DOCX** or text files (TXT, MD, CSV, JSON…), sent to the model as context.
 - **Use Fantastic: yes / no**, at the top of the chat: a checkbox (kept in sync with the **Fantastic** checkbox under the input bar and with the ⚙ option) that adds to the message the media of the graph's **Fantastic H3 Media Loader** or **Fantastic H3 Prompt Builder**. A **GitHub** button opens a popup with the Fantastic repository link. See [Fantastic Loader](#fantastic-loader).
-- **Audio/video model (Gemma 4)**: set it in ⚙ and messages with a video or an audio switch to it automatically, while text and image messages stay on the main model. Gemma 4 receives the sound itself (WAV, as `input_audio`) and the video frames, instead of a Whisper transcription.
+- **Use the Tchat Comfy input node: yes / no**, just below: a checkbox that adds to the message the media wired into the graph's **Tchat Comfy Input** node (reference pictures, videos, video sounds and reference sounds). See [Tchat Comfy Input node](#tchat-comfy-input-node).
+- **Use Gemma 4 to hear the sound: yes / no**, at the top of the chat: a checkbox (saved in `config.json`, `omni_audio`, on by default) that picks who reads the sound of messages. On **yes**, the audio/video model set in ⚙ (Gemma 4) receives the attached sound itself (WAV, as `input_audio`), with the video frames: audio from the Fantastic Loader, from the Tchat Comfy Input node, or, when that node brings no media, from the MiniMax H3 Reference to Video node with Use Fantastic off. On **no**, or when no audio/video model is set in ⚙, Whisper turns the sound into text and the main model answers. Text, image and silent video messages always stay on the main model.
 - Audio input: 🎙 button, microphone recording and local transcription (faster-whisper), with automatic sending of the transcription.
 - Automatic stop of the recording after 2 seconds of silence, with a **microphone level meter** and an **adjustable silence threshold**.
 - `⧉ Copy`, `✎ Edit`, `↻ Resend` and `🔁 Repeat run` buttons under every message: `Copy` puts the whole request (text, images and attached documents) on the clipboard so it can be pasted back unchanged, `Edit` puts the request (text, images, documents) back into the input and drops the following exchanges so you can fix it, `Resend` replays the request exactly, and `Repeat run` sends it back into the chat after every finished ComfyUI run and runs the new answer, until you click `⏹ Stop`.
@@ -157,6 +158,7 @@ The launcher is tuned to share the card with ComfyUI: `-ctk/-ctv q8_0` halves th
 | `⚡ Run` | sends the text into the node and runs the workflow |
 | `Choose your profile` + list + style field | picks the answer profile (custom, text, image, H3 video, H3 reference video) and applies a manual style |
 | `Use Fantastic: yes / no` + `GitHub` button | adds the Fantastic media to the message; the button opens a popup with the repository link |
+| `Use the Tchat Comfy input node: yes / no` | adds the media wired into the graph's **Tchat Comfy Input** node |
 | `Fantastic` (under the input) | same checkbox as the top one, handy while typing; both stay in sync |
 | `Send` | sends the message to the model |
 
@@ -194,6 +196,19 @@ When it is checked, at send time the panel reads the media loaded in the graph's
 
 The **GitHub** button next to the checkbox opens a popup: it presents Fantastic H3 Prompt Builder and gives the link to its repository, [Adudeguyman/ComfyUI-Fantastic-MiniMaxH3-PromptBuilder](https://github.com/Adudeguyman/ComfyUI-Fantastic-MiniMaxH3-PromptBuilder). The **Open on GitHub** button opens the page in a new tab; **Close** or a click beside the card closes the popup.
 
+## Tchat Comfy Input node
+
+The **Tchat Comfy Input** node (category **Tchat Comfy**) replaces Fantastic to send the workflow media to the chat:
+
+| Input | What the node sends |
+|---|---|
+| `images` | reference pictures, up to 9 |
+| `videos` | videos (`VIDEO` output) or frames of a video (`IMAGE` output), up to 3; 3 still frames are sent per video, 1024 px on the long side maximum |
+| `video_audios` | sound of the video with the same number, up to 3 |
+| `audios` | standalone reference sounds, up to 3 |
+
+Inputs are added with the `+` button of each group, like on MiniMax H3 Reference to Video. When the node runs, it keeps the media (12 images maximum per message); the next message sends them to the model. If the inputs come from a **Load Image**, **Load Video** or **Load Audio** node, even through intermediate nodes (resize, `Video Trim`, `Get Video Components`…), the panel also reads the graph files at send time, without waiting for a run: changing the video in **Load Video** is enough for the next message to carry the new video and its sound. With the audio/video model (Gemma 4), sounds go as WAV with the video frames; without it, sounds go through Whisper. The **Use the Tchat Comfy input node** checkbox, below the Fantastic one, turns the sending on (`tchat_input` in `config.json`, off by default). Both checkboxes can stay on together.
+
 ## Images: background and size
 
 Two checkboxes, under the input bar, apply to added images (🖼 button, `Ctrl+V` or drag and drop):
@@ -214,7 +229,7 @@ This is the only moment the node touches ComfyUI's GPU. With a chat model alread
 
 ## Audio and silence detection
 
-The 🎙 button records the microphone, then the server transcribes the audio locally with faster-whisper (CPU, `int8`). The text is added to the input field; if **Automatic sending of the transcription** is on, the message is sent right away, and the workflow follows when automatic run is on.
+The 🎙 button records the microphone, then the server transcribes the audio locally with faster-whisper (CPU, `int8`). The text is added to the input field; if **Automatic sending of the transcription** is on, the message is sent right away, and the workflow follows when automatic run is on. In ⚙, under the model picker, one line shows whether faster-whisper is installed, its version, the chosen model, whether it is on disk and its size, with the folder path; the **📂 Open the model folder** button opens it. While Whisper works in the chat, the status shows **Transcribing the sound…**.
 
 **Stop on silence** (off by default): with the option checked, recording stops after **2 seconds of silence**, then transcription, sending and the workflow follow without touching the keyboard.
 
@@ -269,7 +284,7 @@ The ⚙ button in the panel lets you change:
 | Preset address | — | LM Studio / Ollama / llama.cpp / custom |
 | Server (OpenAI compatible) | `http://127.0.0.1:1234/v1` | free-form, `/chat/completions` appended when missing |
 | Models folder | `ComfyUI/models/TchatComfy` | folder read by `↻` to rewrite the `.ini`; the **📂 Open folder** button opens it in Explorer. An older `ComfyUI/models/Bonsai` folder is used until you rename it |
-| Audio/video model (Gemma 4) | none | model used automatically for messages with video or audio; the bundled preset is `gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M` |
+| Audio/video model (Gemma 4) | none | model used automatically for messages with audio (Fantastic Loader, or MiniMax H3 Reference to Video node audio when Fantastic is off); the bundled preset is `gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M` |
 | Server start (.bat) | `launcher/Start_TchatComfy.bat` | path of the `.bat` launched by `Start Server`; a relative path starts from the ComfyUI folder |
 | System prompt | Tchat Comfy prompt | up to **128,000 characters** |
 | Temperature | `0.8` | model creativity |
@@ -287,11 +302,11 @@ The ⚙ button in the panel lets you change:
 | Internet access (web search + URL opening) | off | server-side web tools |
 | Fantastic Loader input (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
 | Audio transcription model | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
-| Transcription language | French | French, English, auto-detect, Spanish, German, Italian |
+| Transcription language | Auto-detect | French, English, auto-detect, Spanish, German, Italian |
 
 Settings are saved in `tchat_comfy/config.json` inside ComfyUI's user directory (an older `tchat_bonsai` folder is copied there once at startup). The chosen model is stored there too, but it is picked from the panel's list: it is the one really sent to the server, and a saved model that left the server is replaced by the first available one, that choice being saved as well.
 
-The `Start Server` button starts the `.bat` set in ⚙: the server checks that the file exists (and, for the bundled `.bat`, that `launcher/llama-prism/llama-server.exe` is installed), starts it in its own window, then the panel reloads the model list. When the server answers, the button turns green and shows **Server running**; if it stops answering, it goes back to `Start Server`. When the server does not answer after a few seconds, the panel says so and points at the `Serveur LLM` window, where the error is written. A `.bat` already started by that button is not started twice.
+The `Start Server` button starts the `.bat` set in ⚙: the server checks that the file exists (and, for the bundled `.bat`, that `launcher/llama-prism/llama-server.exe` is installed), starts it without a terminal window (its output goes to `ComfyUI/user/tchat_comfy/server_log.txt`), then the panel reloads the model list. The small `>_` icon in the chat header opens the **server terminal**: a window in the panel that shows the server log live, with its state (running / stopped). When the server answers, the button turns green and shows **Server running**; if it stops answering, it goes back to `Start Server`. When the server does not answer after a few seconds, the panel says so and points at the server terminal (the `>_` icon), where the error is written. A `.bat` already started by that button is not started twice.
 
 A system prompt can be kept under a name: type the name next to the field, click 💾, then pick it in the list just below to load it (`Load`) or delete it (🗑). Those named prompts live in `tchat_comfy/prompts.json`.
 
@@ -320,7 +335,7 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 ## How it works
 
 - `nodes.py`: the `TchatComfyPrompt` node (`STRING` output).
-- `tchat_comfy_server.py`: routes `/tchat_comfy/config`, `/tchat_comfy/prompts` (named system prompts), `/tchat_comfy/chat_history` (last conversation saved on disk), `/tchat_comfy/chat` (streaming proxy to the configured server), `/tchat_comfy/transcribe` (local Whisper), `/tchat_comfy/document` (PDF / DOCX / text extraction), `/tchat_comfy/h3_media` (media from the Fantastic H3 nodes), `/tchat_comfy/launch` (starting the configured `.bat`), `/tchat_comfy/models/scan` (folder rescan and `.ini` rewrite), `/tchat_comfy/remove_background` (BiRefNet cut-out of added images), `/tchat_comfy/unload` (model freeing), `/tchat_comfy/open_folder` (opens the models folder), `/tchat_comfy/setup`, `/tchat_comfy/llama/install` (llama.cpp PrismML install), `/tchat_comfy/hf/list` (Hugging Face file list) and `/tchat_comfy/models/download` (model download and progress).
+- `tchat_comfy_server.py`: routes `/tchat_comfy/config`, `/tchat_comfy/prompts` (named system prompts), `/tchat_comfy/chat_history` (last conversation saved on disk), `/tchat_comfy/chat` (streaming proxy to the configured server), `/tchat_comfy/transcribe` (local Whisper), `/tchat_comfy/whisper_info` (faster-whisper install and cached models status), `/tchat_comfy/document` (PDF / DOCX / text extraction), `/tchat_comfy/h3_media` (media from the Fantastic H3 nodes), `/tchat_comfy/launch` (starting the configured `.bat`), `/tchat_comfy/server_log` (server log for the chat terminal), `/tchat_comfy/models/scan` (folder rescan and `.ini` rewrite), `/tchat_comfy/remove_background` (BiRefNet cut-out of added images), `/tchat_comfy/unload` (model freeing), `/tchat_comfy/open_folder` (opens the models folder), `/tchat_comfy/setup`, `/tchat_comfy/llama/install` (llama.cpp PrismML install), `/tchat_comfy/hf/list` (Hugging Face file list) and `/tchat_comfy/models/download` (model download and progress).
 - `web/tchat_comfy.js` and `web/tchat_comfy.css`: chat panel, audio recording, level meter and silence detection, attachments, cumulative counter and workflow triggering.
 - `launcher/Start_TchatComfy.bat`, `launcher/tchat_comfy.ini` and `launcher/llama-prism/`: llama.cpp router launcher and PrismML fork install.
 - The microphone is sent as 16 kHz mono WAV; the server converts the audio back to that format before transcribing.

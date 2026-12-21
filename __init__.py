@@ -1,6 +1,11 @@
-from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 from . import tchat_comfy_server  # noqa: F401  registers the /tchat_comfy routes
+from .nodes import TchatComfyExtension
 
 WEB_DIRECTORY = "./web"
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
+
+async def comfy_entrypoint() -> TchatComfyExtension:
+    return TchatComfyExtension()
+
+
+__all__ = ["comfy_entrypoint", "WEB_DIRECTORY"]

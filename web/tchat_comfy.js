@@ -45,7 +45,11 @@ const I18N = {
     h3Short: "Fantastic",
     h3InputHint:
       "Ajoute au message les médias sortis de Fantastic H3 (Prompt Builder ou Media Loader) : images, quelques images fixes des vidéos, et audio transcrit en texte.",
-    h3Attaching: "Récupération des médias Fantastic Loader…",
+    h3Attaching: "Récupération des médias du workflow…",
+    tchatInput: "Node d'entrée de Tchat Comfy (images, vidéos, sons du workflow)",
+    tchatAsk: "Utiliser la node d'entrée de Tchat Comfy :",
+    tchatInputHint:
+      "Ajoute au message les médias branchés sur la node Tchat Comfy Input : images de référence, images fixes des vidéos et sons. Le panneau lit les fichiers du graphe à l'envoi, même à travers les nodes de redimensionnement, de découpage ou Get Video Components.",
     fantasticAsk: "Utiliser Fantastic :",
     fantasticYes: "oui",
     fantasticNo: "non",
@@ -58,7 +62,10 @@ const I18N = {
     h3AudioName: "{0} (transcription)",
     omniModel: "Modèle audio/vidéo (Gemma 4)",
     omniModelHint:
-      "Utilisé automatiquement quand le message contient une vidéo ou un audio (Fantastic Loader). Vide : modèle principal seul, l'audio passe par Whisper.",
+      "Choisi dans ⚙ pour lire le son (Gemma 4) à la place de Whisper. La case « Utiliser Gemma 4 pour lire le son » en haut du chat active ou non ce relais. Vide : modèle principal seul, l'audio passe par Whisper.",
+    omniAudioAsk: "Utiliser Gemma 4 pour lire le son :",
+    omniAudioHint:
+      "Oui : le modèle audio/vidéo (Gemma 4) réglé dans ⚙ reçoit le son joint et répond. Non : Whisper transcrit le son en texte et le modèle principal répond.",
     omniNone: "Aucun (modèle principal seul)",
     openModels: "📂 Ouvrir le dossier",
     openModelsFailed: "Impossible d'ouvrir le dossier : {0}",
@@ -157,6 +164,7 @@ const I18N = {
     noteAudioLabel: "Audio {0}",
     runTitle: "Envoyer le texte dans la node Tchat Comfy Prompt et lancer le workflow",
     stopTitle: "Arrêter la génération ou le workflow en cours",
+    coffeeTitle: "Soutenir le projet avec PayPal",
     send: "Envoyer",
     stop: "Stop",
     serverUrl: "Serveur (OpenAI compatible)",
@@ -178,6 +186,14 @@ const I18N = {
     transcribeLanguage: "Langue de la transcription",
     interfaceLanguage: "Langue de l'interface",
     save: "Enregistrer",
+    whisperBusy: "Transcription du son…",
+    openWhisperFolder: "📂 Ouvrir le dossier du modèle",
+    whisperInfoUnavailable: "Informations sur Whisper indisponibles.",
+    whisperLibOk: "faster-whisper {0}",
+    whisperLibMissing: "faster-whisper non installé dans le Python de ComfyUI",
+    whisperModelPresent: "modèle {0} présent sur le disque ({1} Mo)",
+    whisperModelAbsent: "modèle {0} à télécharger au premier usage",
+    whisperFolder: "dossier : {0}",
     whisperTiny: "tiny (rapide, ~75 Mo)",
     whisperBase: "base (~145 Mo)",
     whisperSmall: "small (recommandé, ~480 Mo)",
@@ -310,6 +326,12 @@ const I18N = {
     dropImage: "Dépose une image",
     startServerTitle: "Démarrer le serveur (.bat réglé dans ⚙)",
     startServerNoScript: "Renseigne d'abord le chemin du .bat dans ⚙.",
+    serverLogTitle: "Ouvrir le terminal du serveur",
+    serverLogHeader: "Terminal du serveur",
+    serverLogEmpty: "Aucun journal pour le moment. Le serveur écrit ici quand il démarre avec Start Server.",
+    serverLogRunning: "Serveur en cours d'exécution",
+    serverLogStopped: "Serveur arrêté",
+    serverLogFailed: "Journal indisponible : {0}",
     startingServer: "Démarrage du serveur…",
     serverStarted: "Serveur démarré (pid {0}) — liste des modèles rechargée dans 2 s.",
     serverAlreadyRunning: "Serveur déjà démarré (pid {0}).",
@@ -360,7 +382,11 @@ const I18N = {
     h3Short: "Fantastic",
     h3InputHint:
       "Adds the media coming out of Fantastic H3 (Prompt Builder or Media Loader) to the message: images, a few still frames of videos, and audio transcribed to text.",
-    h3Attaching: "Fetching Fantastic Loader media…",
+    h3Attaching: "Fetching workflow media…",
+    tchatInput: "Tchat Comfy Input node (pictures, videos, sounds from the workflow)",
+    tchatAsk: "Use the Tchat Comfy input node:",
+    tchatInputHint:
+      "Adds to the message the media wired into the Tchat Comfy Input node: reference pictures, still frames of the videos and sounds. The panel reads the graph files at send time, even through resize, trim or Get Video Components nodes.",
     fantasticAsk: "Use Fantastic:",
     fantasticYes: "yes",
     fantasticNo: "no",
@@ -373,7 +399,10 @@ const I18N = {
     h3AudioName: "{0} (transcription)",
     omniModel: "Audio/video model (Gemma 4)",
     omniModelHint:
-      "Used automatically when the message holds a video or audio (Fantastic Loader). Empty: main model only, audio goes through Whisper.",
+      "Chosen in ⚙ to hear the sound (Gemma 4) instead of Whisper. The “Use Gemma 4 to hear the sound” checkbox at the top of the chat turns this on or off. Empty: main model only, audio goes through Whisper.",
+    omniAudioAsk: "Use Gemma 4 to hear the sound:",
+    omniAudioHint:
+      "Yes: the audio/video model (Gemma 4) set in ⚙ receives the attached sound and answers. No: Whisper turns the sound into text and the main model answers.",
     omniNone: "None (main model only)",
     openModels: "📂 Open folder",
     openModelsFailed: "Could not open the folder: {0}",
@@ -471,6 +500,7 @@ const I18N = {
     noteAudioLabel: "Audio {0}",
     runTitle: "Send the text into the Tchat Comfy Prompt node and run the workflow",
     stopTitle: "Stop the current generation or workflow",
+    coffeeTitle: "Support the project with PayPal",
     send: "Send",
     stop: "Stop",
     serverUrl: "Server (OpenAI compatible)",
@@ -492,6 +522,14 @@ const I18N = {
     transcribeLanguage: "Transcription language",
     interfaceLanguage: "Interface language",
     save: "Save",
+    whisperBusy: "Transcribing the sound…",
+    openWhisperFolder: "📂 Open the model folder",
+    whisperInfoUnavailable: "Whisper information unavailable.",
+    whisperLibOk: "faster-whisper {0}",
+    whisperLibMissing: "faster-whisper not installed in ComfyUI's Python",
+    whisperModelPresent: "model {0} on disk ({1} MB)",
+    whisperModelAbsent: "model {0} downloaded on first use",
+    whisperFolder: "folder: {0}",
     whisperTiny: "tiny (fast, ~75 MB)",
     whisperBase: "base (~145 MB)",
     whisperSmall: "small (recommended, ~480 MB)",
@@ -623,6 +661,12 @@ const I18N = {
     dropImage: "Drop an image",
     startServerTitle: "Start the server (.bat set in ⚙)",
     startServerNoScript: "Set the .bat path in ⚙ first.",
+    serverLogTitle: "Open the server terminal",
+    serverLogHeader: "Server terminal",
+    serverLogEmpty: "No log yet. The server writes here when it starts with Start Server.",
+    serverLogRunning: "Server running",
+    serverLogStopped: "Server stopped",
+    serverLogFailed: "Log unavailable: {0}",
     startingServer: "Starting the server…",
     serverStarted: "Server started (pid {0}) — model list reloaded in 2 s.",
     serverAlreadyRunning: "Server already running (pid {0}).",
@@ -714,6 +758,7 @@ const state = {
   recStream: null,
   recChunks: [],
   recTimer: null,
+  serverLogTimer: null,
   recStart: 0,
   recWatch: null,
   recSilence: 0,
@@ -723,6 +768,8 @@ const state = {
   chatLoaded: false,
   saveChain: Promise.resolve(),
   h3Stamp: 0,
+  inputStamp: 0,
+  whisperInfo: null,
   pendingAudios: [],
   h3HasVideo: false,
   h3Layout: null,
@@ -798,6 +845,7 @@ function buildPanel() {
       <span class="tchat_comfy-title">Tchat Comfy<span>.</span></span>
       <div class="tchat_comfy-header-btns">
         <button type="button" class="tchat_comfy-btn tchat_comfy-start-btn" id="tchat_comfy-start-server" data-i18n-title="startServerTitle" data-i18n="startServer">Start Server</button>
+        <button type="button" class="tchat_comfy-icon-btn tchat_comfy-log-btn" id="tchat_comfy-server-log-btn" data-i18n-title="serverLogTitle">&gt;_</button>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-settings-btn" data-i18n-title="settings">⚙</button>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-new" data-i18n-title="newChat">＋</button>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-close" data-i18n-title="close">✕</button>
@@ -823,6 +871,20 @@ function buildPanel() {
         <span class="tchat_comfy-fantastic-state" id="tchat_comfy-fantastic-state">non</span>
       </label>
       <button type="button" class="tchat_comfy-fantastic-repo" id="tchat_comfy-fantastic-repo" data-i18n-title="fantasticRepoTitle" data-i18n="fantasticRepoBtn">GitHub</button>
+    </div>
+    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-input-row" data-i18n-title="tchatInputHint">
+      <label class="tchat_comfy-fantastic-toggle">
+        <input type="checkbox" id="tchat_comfy-input-top">
+        <span data-i18n="tchatAsk">Utiliser la node d'entrée de Tchat Comfy :</span>
+        <span class="tchat_comfy-fantastic-state" id="tchat_comfy-input-state">non</span>
+      </label>
+    </div>
+    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-omni-row" data-i18n-title="omniAudioHint">
+      <label class="tchat_comfy-fantastic-toggle">
+        <input type="checkbox" id="tchat_comfy-omni-top">
+        <span data-i18n="omniAudioAsk">Utiliser Gemma 4 pour lire le son :</span>
+        <span class="tchat_comfy-fantastic-state" id="tchat_comfy-omni-state">non</span>
+      </label>
     </div>
     <div id="tchat_comfy-messages"></div>
     <div id="tchat_comfy-attachments"></div>
@@ -850,10 +912,6 @@ function buildPanel() {
             <option value="all" data-i18n="bgScopeAll">Les deux</option>
           </select>
         </label>
-        <label class="tchat_comfy-bg-opt" data-i18n-title="h3InputHint">
-          <input type="checkbox" id="tchat_comfy-h3-input">
-          <span data-i18n="h3Short">Fantastic</span>
-        </label>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-doc" data-i18n-title="docTitle">＋</button>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-web" data-i18n-title="webOffTitle" aria-pressed="false">🌐</button>
         <input type="file" id="tchat_comfy-file" accept="image/*" multiple hidden>
@@ -865,6 +923,7 @@ function buildPanel() {
         </span>
         <span class="tchat_comfy-tokens" id="tchat_comfy-tokens"></span>
         <span class="tchat_comfy-spacer"></span>
+        <a class="tchat_comfy-btn tchat_comfy-coffee" id="tchat_comfy-coffee" href="https://paypal.me/NicolasDEROUSSEAUX" target="_blank" rel="noopener noreferrer" data-i18n-title="coffeeTitle">☕ Buy me a coffee</a>
         <button type="button" class="tchat_comfy-btn tchat_comfy-stop" id="tchat_comfy-stop" data-i18n-title="stopTitle">⏹</button>
         <button type="button" class="tchat_comfy-btn tchat_comfy-run" id="tchat_comfy-run" data-i18n-title="runTitle">⚡ Run</button>
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-send" data-i18n="send">Envoyer</button>
@@ -878,6 +937,16 @@ function buildPanel() {
         <div class="tchat_comfy-settings-actions">
           <a class="tchat_comfy-btn tchat_comfy-send" href="https://github.com/Adudeguyman/ComfyUI-Fantastic-MiniMaxH3-PromptBuilder" target="_blank" rel="noopener noreferrer" data-i18n="fantasticPopupOpen">Ouvrir sur GitHub</a>
           <button type="button" class="tchat_comfy-btn" id="tchat_comfy-fantastic-popup-close" data-i18n="close">Fermer</button>
+        </div>
+      </div>
+    </div>
+    <div id="tchat_comfy-server-log-popup" class="tchat_comfy-popup tchat_comfy-hidden">
+      <div class="tchat_comfy-popup-card tchat_comfy-log-card">
+        <div class="tchat_comfy-popup-title" data-i18n="serverLogHeader">Terminal du serveur</div>
+        <div class="tchat_comfy-cfg-hint" id="tchat_comfy-server-log-state"></div>
+        <pre class="tchat_comfy-server-log" id="tchat_comfy-server-log"></pre>
+        <div class="tchat_comfy-settings-actions">
+          <button type="button" class="tchat_comfy-btn" id="tchat_comfy-server-log-close" data-i18n="close">Fermer</button>
         </div>
       </div>
     </div>
@@ -1003,6 +1072,10 @@ function buildPanel() {
         <span data-i18n="transcribeLanguage">Langue de la transcription</span>
         <select id="tchat_comfy-cfg-language"></select>
       </label>
+      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-whisper-info"></div>
+      <div class="tchat_comfy-settings-actions">
+        <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-whisper-open" data-i18n="openWhisperFolder">📂 Ouvrir le dossier du modèle</button>
+      </div>
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-cfg-save" data-i18n="save">Enregistrer</button>
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-close" data-i18n="close">Fermer</button>
@@ -1113,7 +1186,6 @@ function collectElements() {
     meterMark: byId("tchat_comfy-meter-mark"),
     file: byId("tchat_comfy-file"),
     removeBg: byId("tchat_comfy-remove-bg"),
-    h3Input: byId("tchat_comfy-h3-input"),
     resize: byId("tchat_comfy-resize"),
     resizeMp: byId("tchat_comfy-resize-mp"),
     bgScope: byId("tchat_comfy-bg-scope"),
@@ -1174,6 +1246,7 @@ function applyLanguage() {
   updateWebButton();
   updateServerButton();
   syncH3Checkboxes();
+  renderWhisperInfo();
   updateTokenCounter(lastAssistantMessage());
   if (state.messages.length && !state.busy) renderMessages();
   applyNodeLanguage();
@@ -1215,6 +1288,68 @@ function renderWhisperOptions() {
     select.appendChild(option);
   }
   if (previous) select.value = previous;
+}
+
+async function loadWhisperInfo() {
+  try {
+    const response = await api.fetchApi("/tchat_comfy/whisper_info", { cache: "no-store" });
+    if (!response.ok) throw new Error(response.statusText);
+    state.whisperInfo = await response.json();
+  } catch {
+    state.whisperInfo = null;
+  }
+  renderWhisperInfo();
+}
+
+function whisperFolderFor(info, size) {
+  const model = info?.models?.[size] || {};
+  return model.path || model.folder || info?.cache_dir || "";
+}
+
+function renderWhisperInfo() {
+  const box = document.getElementById("tchat_comfy-whisper-info");
+  const button = document.getElementById("tchat_comfy-cfg-whisper-open");
+  if (!box) return;
+  const info = state.whisperInfo;
+  if (!info) {
+    box.textContent = t("whisperInfoUnavailable");
+    if (button) button.disabled = true;
+    return;
+  }
+  const select = document.getElementById("tchat_comfy-cfg-whisper");
+  const size = (select && select.value) || state.config?.transcribe_model || "medium";
+  const model = info.models?.[size] || {};
+  const folder = whisperFolderFor(info, size);
+  const locale = language() === "en" ? "en-GB" : "fr-FR";
+  const parts = [
+    info.installed ? t("whisperLibOk", info.version || "?") : t("whisperLibMissing"),
+    model.present
+      ? t("whisperModelPresent", size, Math.round(Number(model.size_mb) || 0).toLocaleString(locale))
+      : t("whisperModelAbsent", size),
+  ];
+  if (folder) parts.push(t("whisperFolder", folder));
+  box.textContent = parts.join(" · ");
+  if (button) {
+    button.disabled = !folder;
+    button.dataset.path = folder;
+  }
+}
+
+async function openWhisperFolder() {
+  const button = document.getElementById("tchat_comfy-cfg-whisper-open");
+  const folder = button?.dataset.path || "";
+  if (!folder) return;
+  try {
+    const response = await api.fetchApi("/tchat_comfy/open_folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: folder }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+  } catch (error) {
+    toast("error", t("openModelsFailed", error.message || error));
+  }
 }
 
 function renderTranscribeLanguageOptions() {
@@ -1338,11 +1473,23 @@ function bindEvents() {
     syncH3Checkboxes();
     if (state.config) void saveConfig({ h3_input: enabled });
   });
-  els.h3Input?.addEventListener("change", () => {
-    const enabled = els.h3Input.checked;
-    if (state.config) state.config.h3_input = enabled;
+  const topInput = document.getElementById("tchat_comfy-input-top");
+  topInput?.addEventListener("change", () => {
+    const enabled = topInput.checked;
+    if (state.config) state.config.tchat_input = enabled;
     syncH3Checkboxes();
-    if (state.config) void saveConfig({ h3_input: enabled });
+    if (state.config) void saveConfig({ tchat_input: enabled });
+  });
+  const topOmni = document.getElementById("tchat_comfy-omni-top");
+  topOmni?.addEventListener("change", () => {
+    const enabled = topOmni.checked;
+    if (state.config) state.config.omni_audio = enabled;
+    syncH3Checkboxes();
+    if (state.config) void saveConfig({ omni_audio: enabled });
+  });
+  document.getElementById("tchat_comfy-cfg-whisper")?.addEventListener("change", renderWhisperInfo);
+  document.getElementById("tchat_comfy-cfg-whisper-open")?.addEventListener("click", () => {
+    void openWhisperFolder();
   });
   const fantasticPopup = document.getElementById("tchat_comfy-fantastic-popup");
   document.getElementById("tchat_comfy-fantastic-repo")?.addEventListener("click", () => {
@@ -1353,6 +1500,12 @@ function bindEvents() {
   });
   fantasticPopup?.addEventListener("click", (event) => {
     if (event.target === fantasticPopup) fantasticPopup.classList.add("tchat_comfy-hidden");
+  });
+  document.getElementById("tchat_comfy-server-log-btn")?.addEventListener("click", openServerLog);
+  document.getElementById("tchat_comfy-server-log-close")?.addEventListener("click", closeServerLog);
+  const serverLogPopup = document.getElementById("tchat_comfy-server-log-popup");
+  serverLogPopup?.addEventListener("click", (event) => {
+    if (event.target === serverLogPopup) closeServerLog();
   });
   els.resizeMp?.addEventListener("change", () => {
     const value = Number(els.resizeMp.value);
@@ -1425,12 +1578,61 @@ function openPanel() {
 
 function closePanel() {
   state.els.panel.classList.add("tchat_comfy-hidden");
+  closeServerLog();
+}
+
+async function refreshServerLog(forceScroll) {
+  const box = document.getElementById("tchat_comfy-server-log");
+  if (!box) return;
+  try {
+    const response = await api.fetchApi("/tchat_comfy/server_log", { cache: "no-store" });
+    if (!response.ok) throw new Error(response.statusText);
+    const data = await response.json();
+    const stick = forceScroll || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.textContent = data.text || t("serverLogEmpty");
+    const stateLine = document.getElementById("tchat_comfy-server-log-state");
+    if (stateLine) stateLine.textContent = t(data.running ? "serverLogRunning" : "serverLogStopped");
+    if (stick) box.scrollTop = box.scrollHeight;
+  } catch (error) {
+    box.textContent = t("serverLogFailed", error.message || error);
+  }
+}
+
+function stopServerLogPolling() {
+  if (state.serverLogTimer) {
+    clearInterval(state.serverLogTimer);
+    state.serverLogTimer = null;
+  }
+}
+
+function openServerLog() {
+  const popup = document.getElementById("tchat_comfy-server-log-popup");
+  if (!popup) return;
+  popup.classList.remove("tchat_comfy-hidden");
+  void refreshServerLog(true);
+  stopServerLogPolling();
+  state.serverLogTimer = setInterval(() => {
+    if (
+      popup.classList.contains("tchat_comfy-hidden") ||
+      state.els?.panel?.classList.contains("tchat_comfy-hidden")
+    ) {
+      stopServerLogPolling();
+      return;
+    }
+    void refreshServerLog(false);
+  }, 1500);
+}
+
+function closeServerLog() {
+  document.getElementById("tchat_comfy-server-log-popup")?.classList.add("tchat_comfy-hidden");
+  stopServerLogPolling();
 }
 
 function openSettings() {
   state.els.settings.classList.remove("tchat_comfy-hidden");
   fillSettings();
   loadPrompts();
+  void loadWhisperInfo();
 }
 
 function autoGrowInput() {
@@ -1491,7 +1693,11 @@ async function postChatHistory(withoutImages) {
         estimatedTokens: message.estimatedTokens || 0,
         estimatedPrompt: message.estimatedPrompt || 0,
       };
+      if (message.time) saved.time = message.time;
       if (!withoutImages && message.images && message.images.length) saved.images = message.images.slice();
+      if (message.audios && message.audios.length) saved.audios = message.audios.slice();
+      if (message.video === true) saved.video = true;
+      if (message.h3Layout) saved.h3Layout = message.h3Layout;
       if (message.documents && message.documents.length) saved.documents = message.documents.slice();
       if (message.mediaNote) saved.mediaNote = message.mediaNote;
       if (Array.isArray(message.h3Warnings) && message.h3Warnings.length) saved.h3Warnings = message.h3Warnings.slice();
@@ -1534,6 +1740,7 @@ async function loadConfig() {
     fillSettings();
     updateWebButton();
     loadPrompts();
+    void loadWhisperInfo();
     void loadChatHistory();
     void checkFirstRun();
     setStatus(
@@ -1589,7 +1796,6 @@ function syncBgScope() {
 
 function syncH3Checkboxes() {
   const enabled = state.config?.h3_input === true;
-  if (state.els?.h3Input) state.els.h3Input.checked = enabled;
   const cfg = document.getElementById("tchat_comfy-cfg-h3");
   if (cfg) cfg.checked = enabled;
   const top = document.getElementById("tchat_comfy-fantastic-top");
@@ -1601,6 +1807,26 @@ function syncH3Checkboxes() {
   }
   const row = document.getElementById("tchat_comfy-fantastic-row");
   if (row) row.classList.toggle("tchat_comfy-fantastic-active", enabled);
+  const inputEnabled = state.config?.tchat_input === true;
+  const inputTop = document.getElementById("tchat_comfy-input-top");
+  if (inputTop) inputTop.checked = inputEnabled;
+  const inputState = document.getElementById("tchat_comfy-input-state");
+  if (inputState) {
+    inputState.textContent = t(inputEnabled ? "fantasticYes" : "fantasticNo");
+    inputState.classList.toggle("tchat_comfy-fantastic-on", inputEnabled);
+  }
+  const inputRow = document.getElementById("tchat_comfy-input-row");
+  if (inputRow) inputRow.classList.toggle("tchat_comfy-fantastic-active", inputEnabled);
+  const omniEnabled = state.config?.omni_audio !== false;
+  const omniTop = document.getElementById("tchat_comfy-omni-top");
+  if (omniTop) omniTop.checked = omniEnabled;
+  const omniState = document.getElementById("tchat_comfy-omni-state");
+  if (omniState) {
+    omniState.textContent = t(omniEnabled ? "fantasticYes" : "fantasticNo");
+    omniState.classList.toggle("tchat_comfy-fantastic-on", omniEnabled);
+  }
+  const omniRow = document.getElementById("tchat_comfy-omni-row");
+  if (omniRow) omniRow.classList.toggle("tchat_comfy-fantastic-active", omniEnabled);
 }
 
 function renderOmniOptions() {
@@ -2549,6 +2775,7 @@ function newConversation() {
   state.documents = [];
   state.pendingAudios = [];
   state.h3HasVideo = false;
+  state.h3Layout = null;
   state.repeat = null;
   state.tokens = { prompt: 0, completion: 0, requests: 0, estimated: false };
   updateTokenCounter(null);
@@ -2594,6 +2821,17 @@ function audioList(audios) {
     list.appendChild(chip);
   }
   return list;
+}
+
+function formatMessageTime(date) {
+  const now = new Date();
+  const options = { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" };
+  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  try {
+    return date.toLocaleString(language() === "en" ? "en-GB" : "fr-FR", options);
+  } catch {
+    return date.toLocaleString();
+  }
 }
 
 function messageElement(message) {
@@ -2677,6 +2915,15 @@ function messageElement(message) {
     actions.append(runButton, copyButton);
     if (state.busy) runButton.disabled = true;
     wrap.appendChild(actions);
+  }
+
+  if (message.time) {
+    const when = new Date(message.time);
+    if (!Number.isNaN(when.getTime())) {
+      const stamp = el("div", "tchat_comfy-time", formatMessageTime(when));
+      stamp.title = when.toLocaleString();
+      wrap.appendChild(stamp);
+    }
   }
 
   return { wrap, text, reasoning, actions };
@@ -2892,6 +3139,9 @@ function editMessage(message) {
   state.attachments = (message.images || []).slice();
   state.frameUrls.clear();
   state.documents = (message.documents || []).slice();
+  state.pendingAudios = (message.audios || []).slice();
+  state.h3HasVideo = message.video === true;
+  state.h3Layout = message.h3Layout || null;
   state.els.input.value = message.content || "";
   renderAttachments();
   renderMessages();
@@ -2908,6 +3158,9 @@ function resendMessage(message) {
   state.attachments = (message.images || []).slice();
   state.frameUrls.clear();
   state.documents = (message.documents || []).slice();
+  state.pendingAudios = (message.audios || []).slice();
+  state.h3HasVideo = message.video === true;
+  state.h3Layout = message.h3Layout || null;
   state.els.input.value = message.content || "";
   renderAttachments();
   autoGrowInput();
@@ -3046,38 +3299,246 @@ function readH3LoaderItems() {
   return items;
 }
 
-async function attachH3Media() {
-  if (state.config?.h3_input !== true) return;
-  let data;
-  try {
-    const items = readH3LoaderItems();
-    const response = items.length
-      ? await api.fetchApi("/tchat_comfy/h3_media", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items }),
-        })
-      : await api.fetchApi("/tchat_comfy/h3_media", { cache: "no-store" });
-    if (!response.ok) return;
-    data = await response.json();
-  } catch {
-    return;
+function graphLink(graph, linkId) {
+  if (linkId == null || !graph) return null;
+  if (typeof graph.getLink === "function") return graph.getLink(linkId);
+  const links = graph.links;
+  if (!links) return null;
+  if (typeof links.get === "function") return links.get(linkId);
+  return links[linkId] ?? null;
+}
+
+function originWidget(node, name) {
+  const widget = node?.widgets?.find?.((item) => item.name === name);
+  if (widget && widget.value !== undefined && widget.value !== null) return widget.value;
+  const values = node?.widgets_values;
+  if (Array.isArray(values) && values.length) return values[0];
+  return null;
+}
+
+function isMediaInput(input) {
+  const type = Array.isArray(input?.type) ? input.type.join(",") : String(input?.type || "");
+  return /IMAGE|VIDEO|AUDIO/.test(type.toUpperCase());
+}
+
+function videoTrimFromNode(node) {
+  // VideoTrim widget: { trim: { start_time, duration } }, duration 0 means up to the end.
+  const widget = node?.widgets?.find?.((item) => item.name === "trim");
+  let value = widget?.value;
+  if (value === undefined) {
+    const values = node?.widgets_values;
+    if (Array.isArray(values)) value = values[0];
   }
-  if (!data || !data.stamp || data.stamp === state.h3Stamp) return;
-  state.h3Stamp = data.stamp;
-  const images = Array.isArray(data.images) ? data.images : [];
-  const audios = Array.isArray(data.audios) ? data.audios : [];
-  const hasVideo = data.has_video === true;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  const inner = value && typeof value === "object"
+    ? value.trim && typeof value.trim === "object"
+      ? value.trim
+      : value
+    : null;
+  if (!inner) return null;
+  const start = Number(inner.start_time ?? inner.start ?? 0);
+  const duration = Number(inner.duration ?? 0);
+  const end = Number(inner.end ?? 0);
+  const from = Number.isFinite(start) && start > 0 ? start : 0;
+  const trim = {};
+  if (from > 0) trim.start = from;
+  if (Number.isFinite(duration) && duration > 0) trim.end = from + duration;
+  else if (Number.isFinite(end) && end > 0) trim.end = end;
+  return Object.keys(trim).length ? trim : null;
+}
+
+function loaderSource(graph, node, visited) {
+  // Walk the links upstream through resize, trim or video component nodes
+  // until a LoadImage / LoadVideo / LoadAudio node is found.
+  if (!node || visited.has(node)) return null;
+  visited.add(node);
+  const type = node.type || node.comfyClass;
+  if (type === "LoadImage") {
+    const file = originWidget(node, "image");
+    return file ? { type: "image", file: String(file), trim: null } : null;
+  }
+  if (type === "LoadVideo" || type === "VHS_LoadVideo") {
+    const file = originWidget(node, "file") || originWidget(node, "video");
+    return file ? { type: "video", file: String(file), trim: null } : null;
+  }
+  if (type === "LoadAudio" || type === "VHS_LoadAudio") {
+    const file = originWidget(node, "audio") || originWidget(node, "file");
+    return file ? { type: "audio", file: String(file), trim: null } : null;
+  }
+  const linked = (node.inputs || []).filter((input) => input?.link != null);
+  const ordered = [...linked.filter(isMediaInput), ...linked.filter((input) => !isMediaInput(input))];
+  const trim = type === "VideoTrim" ? videoTrimFromNode(node) : null;
+  for (const input of ordered) {
+    const link = graphLink(graph, input.link);
+    if (!link) continue;
+    const nodes = graph?._nodes || graph?.nodes || [];
+    const origin =
+      typeof graph?.getNodeById === "function"
+        ? graph.getNodeById(link.origin_id)
+        : nodes.find((candidate) => candidate.id === link.origin_id);
+    const found = loaderSource(graph, origin, visited);
+    if (found) {
+      if (trim && found.type === "video" && !found.trim) found.trim = trim;
+      return found;
+    }
+  }
+  return null;
+}
+
+function readTchatInputItems() {
+  // Read the files wired to the Tchat Comfy Input node, even through intermediate nodes.
+  const graph = app.graph;
+  const nodes = graph?._nodes || graph?.nodes || [];
+  const groups = { image: [], video: [], video_audio: [], audio: [] };
+  for (const node of nodes) {
+    const type = node?.type || node?.comfyClass;
+    if (type !== "TchatComfyInput") continue;
+    for (const input of node.inputs || []) {
+      const match = String(input?.name || "").match(/(?:^|[._])(image|video|video_audio|audio)_(\d+)$/);
+      if (!match || input.link == null) continue;
+      const link = graphLink(graph, input.link);
+      if (!link) continue;
+      const origin =
+        typeof graph?.getNodeById === "function"
+          ? graph.getNodeById(link.origin_id)
+          : nodes.find((candidate) => candidate.id === link.origin_id);
+      if (!origin) continue;
+      const source = loaderSource(graph, origin, new Set());
+      if (source) groups[match[1]].push({ index: Number(match[2]), source });
+    }
+  }
+  const byIndex = (a, b) => a.index - b.index;
+  const items = [];
+  for (const entry of groups.image.sort(byIndex)) {
+    if (entry.source.type === "image") {
+      items.push({ kind: "picture", file: entry.source.file, enabled: true });
+    }
+  }
+  const videoFiles = new Set();
+  for (const entry of groups.video.sort(byIndex)) {
+    const source = entry.source;
+    if (source.type === "video") {
+      videoFiles.add(source.file);
+      const item = { kind: "video", file: source.file, enabled: true, has_audio: true, audio_mode: "paired" };
+      if (source.trim) item.trim = source.trim;
+      items.push(item);
+    } else if (source.type === "image") {
+      items.push({ kind: "picture", file: source.file, enabled: true });
+    }
+  }
+  const addAudio = (source) => {
+    if (!source || source.type === "image") return;
+    // The soundtrack of a wired video already goes with the video (paired).
+    if (source.type === "video" && videoFiles.has(source.file)) return;
+    const item = { kind: "audio", file: source.file, enabled: true };
+    if (source.trim) item.trim = source.trim;
+    items.push(item);
+  };
+  for (const entry of groups.video_audio.sort(byIndex)) addAudio(entry.source);
+  for (const entry of groups.audio.sort(byIndex)) addAudio(entry.source);
+  return items;
+}
+
+async function fetchH3MediaPayload(kind) {
+  try {
+    let url;
+    let options;
+    if (kind === "fantastic") {
+      // Without Fantastic, only the media captured from the workflow is used.
+      const items = state.config?.h3_input === true ? readH3LoaderItems() : [];
+      url = "/tchat_comfy/h3_media";
+      options = items.length
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items }),
+          }
+        : { cache: "no-store" };
+    } else {
+      const items = readTchatInputItems();
+      url = "/tchat_comfy/input_media";
+      options = items.length
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items }),
+          }
+        : { cache: "no-store" };
+    }
+    const response = await api.fetchApi(url, options);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+async function attachH3Media() {
+  const sources = [];
+  let nodeData = null;
+  if (state.config?.tchat_input === true) {
+    nodeData = await fetchH3MediaPayload("input");
+    if (nodeData && !nodeData.stamp) nodeData = null;
+    if (nodeData) {
+      // The stamp of this source is a hash of the wired files: it stays the same
+      // for the same graph. Attach the media on every send, since each message
+      // starts with an empty attachment list.
+      state.inputStamp = nodeData.stamp;
+      sources.push(nodeData);
+    }
+  }
+  // Without Fantastic, the MiniMax H3 Reference to Video audio is a fallback:
+  // skip it when the Tchat Comfy Input node already brings the media.
+  const useH3Source = state.config?.h3_input === true || !nodeData;
+  if (useH3Source) {
+    const fantastic = await fetchH3MediaPayload("fantastic");
+    if (fantastic && fantastic.stamp && fantastic.stamp !== state.h3Stamp) {
+      state.h3Stamp = fantastic.stamp;
+      sources.push(fantastic);
+    }
+  }
+  if (!sources.length) return;
+  // An edited or resent message can keep the previous workflow media: replace it when the media changed.
+  if (state.h3Layout && typeof state.h3Layout.start === "number") {
+    state.attachments = state.attachments.slice(0, Math.max(0, state.h3Layout.start));
+    state.pendingAudios = [];
+    state.h3HasVideo = false;
+    state.h3Layout = null;
+  }
+  const images = [];
+  const audios = [];
+  const layout = { pictures: 0, videos: [], audios: [] };
+  let hasVideo = false;
+  for (const data of sources) {
+    if (Array.isArray(data.images)) images.push(...data.images);
+    if (Array.isArray(data.audios)) audios.push(...data.audios);
+    if (data.has_video === true) hasVideo = true;
+    const part = data.layout && typeof data.layout === "object" ? data.layout : {};
+    layout.pictures += Math.max(0, Number(part.pictures) || 0);
+    const videoOffset = layout.videos.length;
+    for (const video of Array.isArray(part.videos) ? part.videos : []) layout.videos.push(video);
+    for (const audio of Array.isArray(part.audios) ? part.audios : []) {
+      layout.audios.push({
+        name: audio?.name || "",
+        video: audio?.video ? Number(audio.video) + videoOffset : null,
+      });
+    }
+  }
   if (!images.length && !audios.length && !hasVideo) return;
   setStatus(t("h3Attaching"));
   const omni = String(state.config?.omni_model || "").trim();
-  const useOmni = Boolean(omni) && (hasVideo || audios.length > 0);
-  const layout = data.layout && typeof data.layout === "object" ? data.layout : {};
+  const useOmni = Boolean(omni) && state.config?.omni_audio !== false && (hasVideo || audios.length > 0);
   const start = state.attachments.length;
   // Loader pictures are reference pictures; the following ones are frames of the video.
   const pictureCount = Math.min(
     images.length,
-    Math.max(0, Number.isFinite(Number(layout.pictures)) ? Number(layout.pictures) : layout.videos ? 0 : images.length)
+    Math.max(0, layout.pictures || (layout.videos.length ? 0 : images.length))
   );
   for (const [index, url] of images.entries()) {
     if (state.attachments.length >= maxImages()) break;
@@ -3087,11 +3548,9 @@ async function attachH3Media() {
   await processH3Attachments(start);
   state.h3Layout = {
     start,
-    pictures: Number.isFinite(Number(layout.pictures))
-      ? Number(layout.pictures)
-      : images.length,
-    videos: Array.isArray(layout.videos) ? layout.videos : [],
-    audios: Array.isArray(layout.audios) ? layout.audios : [],
+    pictures: layout.pictures || images.length,
+    videos: layout.videos,
+    audios: layout.audios,
   };
   if (useOmni) {
     // Gemma 4 takes the sound itself: keep the audio for the next message.
@@ -3101,6 +3560,7 @@ async function attachH3Media() {
     return;
   }
   renderAttachments();
+  if (audios.length) setStatus(t("whisperBusy"));
   for (const audio of audios) {
     try {
       const text = await requestTranscription(audio.data);
@@ -3109,6 +3569,7 @@ async function attachH3Media() {
       toast("error", t("transcribeFailedToast", error.message || error));
     }
   }
+  if (audios.length) setStatus("");
   renderAttachments();
 }
 
@@ -3222,18 +3683,38 @@ async function sendMessage() {
     state.config.profile = profile;
     state.config.profile_styles = { ...(state.config.profile_styles || {}), [profile]: style };
   }
-  const mediaNote = buildMediaNote(state.attachments.length, state.pendingAudios.length);
+  const omniModel = String(state.config?.omni_model || "").trim();
+  const omniAudioOn = Boolean(omniModel) && state.config?.omni_audio !== false;
+  if (!omniAudioOn && state.pendingAudios.length) {
+    // Gemma 4 is off for sound: send the audio through Whisper instead.
+    setStatus(t("whisperBusy"));
+    for (const audio of state.pendingAudios) {
+      try {
+        const transcript = await requestTranscription(audio.data);
+        if (transcript) state.documents.push({ name: t("h3AudioName", audio.name), text: transcript });
+      } catch (error) {
+        toast("error", t("transcribeFailedToast", error.message || error));
+      }
+    }
+    state.pendingAudios = [];
+    setStatus("");
+    renderAttachments();
+  }
+  // The audio can be either kept for Gemma 4 or already transcribed by Whisper:
+  // both cases must show the audio lines in the media note.
+  const audioCount = Math.max(state.pendingAudios.length, state.h3Layout?.audios?.length || 0);
+  const mediaNote = buildMediaNote(state.attachments.length, audioCount);
   const userMessage = {
     role: "user",
     content: text,
+    time: Date.now(),
     images: state.attachments.slice(),
     documents: state.documents.slice(),
   };
   if (mediaNote) userMessage.mediaNote = mediaNote;
+  if (state.h3Layout) userMessage.h3Layout = state.h3Layout;
   if (state.pendingAudios.length) userMessage.audios = state.pendingAudios.slice();
-  const omniModel = String(state.config?.omni_model || "").trim();
-  const messageHasMedia =
-    Boolean(omniModel) && ((userMessage.audios && userMessage.audios.length) || state.h3HasVideo);
+  const messageHasMedia = omniAudioOn && Boolean(userMessage.audios && userMessage.audios.length);
   if (messageHasMedia) userMessage.video = state.h3HasVideo;
   state.messages.push(userMessage);
   state.attachments = [];
@@ -3247,7 +3728,7 @@ async function sendMessage() {
   autoGrowInput();
   renderAttachments();
 
-  const assistant = { role: "assistant", content: "", reasoning: "" };
+  const assistant = { role: "assistant", content: "", reasoning: "", time: Date.now() };
   state.messages.push(assistant);
   state.busy = true;
   setBusyUi(true);
