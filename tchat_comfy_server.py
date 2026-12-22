@@ -1342,6 +1342,8 @@ async def _stream_round(
     content_parts = []
     calls = {}
     round_usage = None
+    first_reasoning = True
+    first_content = True
     try:
         async for raw_line in upstream.content:
             line = raw_line.decode("utf-8", "replace").strip()
@@ -1361,12 +1363,18 @@ async def _stream_round(
             delta = choice.get("delta") or {}
             piece = delta.get("content")
             if piece:
+                if first_content:
+                    first_content = False
+                    await _write_event(response, {"tchat_comfy_event": "status", "phase": "writing"})
                 content_parts.append(piece)
                 if collected is not None:
                     collected.append(piece)
                 await _write_event(response, {"choices": [{"delta": {"content": piece}}]})
             reasoning = delta.get("reasoning_content")
             if reasoning:
+                if first_reasoning:
+                    first_reasoning = False
+                    await _write_event(response, {"tchat_comfy_event": "status", "phase": "reasoning"})
                 await _write_event(response, {"choices": [{"delta": {"reasoning_content": reasoning}}]})
             for tool_call in delta.get("tool_calls") or []:
                 index = tool_call.get("index", 0)
@@ -3338,6 +3346,15 @@ async def tchat_comfy(request):
         usage = {"prompt_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0, "rounds": 0}
         collected = []
         try:
+            phase = "thinking"
+            try:
+                models = await _fetch_models(session, base_url, config)
+                state = next((m.get("state") for m in models if m.get("id") == model), None)
+                if state in ("unloaded", "loading"):
+                    phase = "loading"
+            except Exception:  # noqa: BLE001 - the status is only a hint for the panel
+                pass
+            await _write_event(response, {"tchat_comfy_event": "status", "phase": phase})
             await _run_agent(
                 session, base_url, model, conversation, config, web_enabled, response, usage, collected=collected
             )

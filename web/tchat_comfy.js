@@ -319,6 +319,15 @@ const I18N = {
     unloadNoModel: "Aucun modèle chargé à décharger.",
     generationStopped: "Génération arrêtée",
     workflowStopped: "Workflow arrêté",
+    modelSending: "Envoi de la demande au modèle…",
+    modelLoading: "Chargement du modèle…",
+    modelThinking: "Lecture de la demande…",
+    modelReasoning: "Le modèle réfléchit…",
+    modelWriting: "Le modèle écrit la réponse…",
+    promptSending: "Envoi du prompt au workflow…",
+    promptRunning: "Exécution du prompt dans le workflow…",
+    promptDone: "Workflow terminé",
+    promptFailed: "Workflow en erreur",
     stopFailed: "Arrêt impossible : {0}",
     noText: "Aucun texte à envoyer dans la node.",
     cannotCreate: "Impossible de créer la node Tchat Comfy Prompt.",
@@ -668,6 +677,15 @@ const I18N = {
     unloadNoModel: "No loaded model to unload.",
     generationStopped: "Generation stopped",
     workflowStopped: "Workflow stopped",
+    modelSending: "Sending the request to the model…",
+    modelLoading: "Loading the model…",
+    modelThinking: "Reading the request…",
+    modelReasoning: "The model is thinking…",
+    modelWriting: "The model is writing the answer…",
+    promptSending: "Sending the prompt to the workflow…",
+    promptRunning: "Running the prompt in the workflow…",
+    promptDone: "Workflow finished",
+    promptFailed: "Workflow error",
     stopFailed: "Could not stop: {0}",
     noText: "No text to send into the node.",
     cannotCreate: "Could not create the Tchat Comfy Prompt node.",
@@ -3920,11 +3938,13 @@ async function sendMessage() {
   state.ui = null;
 
   const targetModel = messageHasMedia ? omniModel : state.els.model.value || state.config?.model;
+  setStatus(t("modelSending"));
   if (messageHasMedia) setStatus(t("omniRouting", omniModel));
   await streamChat(assistant, targetModel);
 
   state.busy = false;
   setBusyUi(false);
+  if (!assistant.error && !assistant.aborted) setStatus("");
   renderMessages();
 
   if (!assistant.usage && assistant.content) {
@@ -4140,6 +4160,16 @@ function handleSseChunk(chunk, assistant) {
     } catch {
       continue;
     }
+    if (parsed.tchat_comfy_event === "status" && parsed.phase) {
+      const key = {
+        loading: "modelLoading",
+        thinking: "modelThinking",
+        reasoning: "modelReasoning",
+        writing: "modelWriting",
+      }[parsed.phase];
+      if (key) setStatus(t(key));
+      return false;
+    }
     if (parsed.tchat_comfy_event === "tool" && parsed.label) {
       setStatus(parsed.label);
       return false;
@@ -4354,11 +4384,14 @@ async function runPrompt(rawText) {
   updateTargetLabel();
 
   try {
+    setStatus(t("promptSending"));
     await app.queuePrompt(0, 1);
+    setStatus(t("promptRunning"));
     toast("success", t("launched", node.id));
     if (legacy.migrated > 0) toast("warning", t("legacyMigrated", legacy.migrated));
     if (legacy.remaining.length) toast("warning", t("legacyNodeWarning"));
   } catch (error) {
+    setStatus(t("promptFailed"));
     toast("error", t("launchFailed", error?.message || error));
   }
 }
@@ -5162,6 +5195,7 @@ app.registerExtension({
     renderMessages();
     void checkFirstRun();
     api.addEventListener("execution_success", () => {
+      if (!state.repeat?.busy) setStatus(t("promptDone"));
       // The node sends the duration it really ran with (also when it comes from a linked node).
       void refreshServerDuration();
       if (state.repeat?.busy) {
@@ -5170,7 +5204,10 @@ app.registerExtension({
       }
       void maybeAutoRepeat();
     });
-    api.addEventListener("execution_error", () => stopRepeat(t("repeatFailed")));
+    api.addEventListener("execution_error", () => {
+      if (!state.repeat?.busy) setStatus(t("promptFailed"));
+      stopRepeat(t("repeatFailed"));
+    });
     api.addEventListener("execution_interrupted", () => stopRepeat(t("repeatStopped")));
     syncDurationToNodes();
     setInterval(watchDurationWidgets, 500);
