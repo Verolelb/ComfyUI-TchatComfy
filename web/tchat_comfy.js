@@ -1676,6 +1676,8 @@ function closeServerLog() {
 
 function openSettings() {
   state.els.settings.classList.remove("tchat_comfy-hidden");
+  // A duration changed in the Tchat Comfy Input node reaches the options too.
+  void syncDurationFromNodes();
   fillSettings();
   loadPrompts();
   void loadWhisperInfo();
@@ -3851,6 +3853,7 @@ async function sendMessage() {
     return;
   }
 
+  await syncDurationFromNodes();
   await attachH3Media();
 
   // The picture may have been added before the box was ticked: cut it out now.
@@ -4908,6 +4911,7 @@ function setNodeDuration(node, seconds) {
   const widget = durationWidget(node);
   if (!widget) return;
   const value = clampH3Duration(seconds);
+  node.__tchatDurationSeen = value;
   if (widget.value === value) return;
   widget.value = value;
   if (Array.isArray(node.widgets_values)) {
@@ -4931,19 +4935,49 @@ async function saveNodeDuration(value) {
   await saveConfig({ h3_duration: seconds });
 }
 
+function readNodeDuration() {
+  for (const node of tchatInputNodes()) {
+    const widget = durationWidget(node);
+    if (widget) return clampH3Duration(widget.value);
+  }
+  return null;
+}
+
+// Read the duration set on the Tchat Comfy Input node and save it when it differs.
+async function syncDurationFromNodes() {
+  const value = readNodeDuration();
+  if (value === null) return;
+  if (state.config && value === clampH3Duration(state.config.h3_duration)) return;
+  await saveNodeDuration(value);
+}
+
+// Catches a change made in the node widget even when its callback is not called.
+function watchDurationWidgets() {
+  for (const node of tchatInputNodes()) {
+    const widget = durationWidget(node);
+    if (!widget) continue;
+    const value = clampH3Duration(widget.value);
+    if (node.__tchatDurationSeen === undefined) {
+      node.__tchatDurationSeen = value;
+      continue;
+    }
+    if (node.__tchatDurationSeen === value) continue;
+    node.__tchatDurationSeen = value;
+    if (value !== clampH3Duration(state.config?.h3_duration)) void saveNodeDuration(value);
+  }
+}
+
 function bindDurationNode(node) {
   if ((node?.type || node?.comfyClass) !== "TchatComfyInput") return;
   const widget = durationWidget(node);
   if (widget && !node.__tchatDurationBound) {
     node.__tchatDurationBound = true;
-    const original = widget.callback;
-    widget.callback = function (value, ...rest) {
-      const result = typeof original === "function" ? original.call(this, value, ...rest) : undefined;
+    widget.callback = function (value) {
       void saveNodeDuration(value);
-      return result;
     };
   }
   if (state.config) setNodeDuration(node, state.config.h3_duration);
+  else if (widget) node.__tchatDurationSeen = widget.value;
 }
 
 app.registerExtension({
@@ -4964,6 +4998,7 @@ app.registerExtension({
     api.addEventListener("execution_error", () => stopRepeat(t("repeatFailed")));
     api.addEventListener("execution_interrupted", () => stopRepeat(t("repeatStopped")));
     syncDurationToNodes();
+    setInterval(watchDurationWidgets, 500);
   },
   nodeCreated(node) {
     bindDurationNode(node);
