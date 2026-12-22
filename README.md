@@ -19,6 +19,7 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 - [The panel](#the-panel)
 - [Answer profiles](#answer-profiles)
 - [Fantastic Loader](#fantastic-loader)
+- [Example workflows](#example-workflows)
 - [Images: background and size](#images-background-and-size)
 - [Audio and silence detection](#audio-and-silence-detection)
 - [Token counter](#token-counter)
@@ -211,6 +212,24 @@ The **Tchat Comfy Input** node (category **Tchat Comfy**) replaces Fantastic to 
 | `audios` | standalone reference sounds, up to 3 |
 
 Inputs are added with the `+` button of each group, like on MiniMax H3 Reference to Video. When the node runs, it keeps the media (12 images maximum per message); the next message sends them to the model. If the inputs come from a **Load Image**, **Load Video** or **Load Audio** node, even through intermediate nodes (resize, `Video Trim`, `Get Video Components`…), the panel also reads the graph files at send time, without waiting for a run: changing the video in **Load Video** is enough for the next message to carry the new video and its sound. With the audio/video model (Gemma 4), sounds go as WAV with the video frames; without it, sounds go through Whisper. The **Use the Tchat Comfy input node** checkbox, below the Fantastic one, turns the sending on (`tchat_input` in `config.json`, off by default). Both checkboxes can stay on together. A loader node (Load Image, Load Video, Load Audio) or the Tchat Comfy Input node in bypass (purple) or mute gives no media: its files are not sent. A bypassed intermediate node (resize, trim…) still passes the media through, as in ComfyUI. The **Video duration (s)** field of the node shows and changes the **H3 video duration** option.
+
+## Example workflows
+
+The `examples/` folder holds four ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page).
+
+| File | Chat profile | What it does |
+|---|---|---|
+| `image_moss_image.json` | Image | MOSS-Image picture: the chat writes the prompt. A reference picture can be sent to the chat. |
+| `video_minimax_h3_t2va.json` | Video T2VA | MiniMax H3 text to video, with sound. |
+| `video_minimax_h3_i2va.json` | Video I2VA | MiniMax H3 image to video: the picture is the first frame. |
+| `video_minimax_h3_ref2va.json` | Video Ref | MiniMax H3 with a reference picture (`<Picture 1>`). |
+
+Each workflow has a **Mode d'emploi** note in the graph (in French): steps, models and settings. Common points:
+
+- Model names are the official ones. Pick your own in the loader nodes if needed.
+- For a reference picture or a first frame, tick **Use the Tchat Comfy input node** in the panel: the picture from the **Load Image** node goes with your message.
+- For H3, set the duration (4 to 15 s) on the **Durée (s)** node, then put the same value in the **H3 video duration** option. The prompt and the video length then match.
+- The examples have no LoRA: they work with the base model. Add a turbo LoRA and lower the steps to go faster (see the graph note).
 
 ## Images: background and size
 

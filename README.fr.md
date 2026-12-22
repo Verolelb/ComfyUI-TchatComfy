@@ -17,6 +17,7 @@ Un tchat directement dans ComfyUI : il parle à n'importe quel serveur local com
 - [Le panneau](#le-panneau)
 - [Profils de réponse](#profils-de-réponse)
 - [Fantastic Loader](#fantastic-loader)
+- [Exemples de workflows](#exemples-de-workflows)
 - [Images : fond et taille](#images--fond-et-taille)
 - [Audio et détection de silence](#audio-et-détection-de-silence)
 - [Compteur de tokens](#compteur-de-tokens)
@@ -209,6 +210,24 @@ La node **Tchat Comfy Input** (catégorie **Tchat Comfy**) remplace Fantastic po
 | `audios` | sons de référence seuls, jusqu'à 3 |
 
 Les entrées s'ajoutent avec le bouton `+` de chaque groupe, comme sur MiniMax H3 Reference to Video. Quand la node tourne, elle garde les médias (12 images maximum par message) ; le message suivant les envoie au modèle. Si les entrées viennent d'une node **Load Image**, **Load Video** ou **Load Audio**, même à travers des nodes intermédiaires (redimensionnement, `Video Trim`, `Get Video Components`…), le panneau lit aussi les fichiers du graphe à l'envoi, sans attendre un run : changer de vidéo dans **Load Video** suffit pour que le message suivant porte la nouvelle vidéo et son son. Avec le modèle audio/vidéo (Gemma 4), les sons partent en WAV et les images de la vidéo à côté ; sans lui, les sons passent par Whisper. La case **Utiliser la node d'entrée de Tchat Comfy**, sous celle de Fantastic, active l'envoi (`tchat_input` dans `config.json`, désactivée par défaut). Les deux cases peuvent rester cochées ensemble. Une node source (Load Image, Load Video, Load Audio) ou la node Tchat Comfy Input en bypass (violette) ou muette ne donne aucun média : ses fichiers ne sont pas envoyés. Une node intermédiaire en bypass (redimensionnement, découpe…) laisse quand même passer le média, comme dans ComfyUI. Le champ **Video duration (s)** de la node affiche et modifie l'option **Durée vidéo H3**.
+
+## Exemples de workflows
+
+Le dossier `examples/` contient quatre workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page).
+
+| Fichier | Profil du tchat | Ce qu'il fait |
+|---|---|---|
+| `image_moss_image.json` | Image | Image MOSS-Image : le tchat écrit le prompt. Une image de référence peut partir au tchat. |
+| `video_minimax_h3_t2va.json` | Vidéo T2VA | MiniMax H3 texte vers vidéo, avec le son. |
+| `video_minimax_h3_i2va.json` | Vidéo I2VA | MiniMax H3 image vers vidéo : l'image est la première image. |
+| `video_minimax_h3_ref2va.json` | Vidéo Ref | MiniMax H3 avec image de référence (`<Picture 1>`). |
+
+Chaque workflow a une note **Mode d'emploi** dans le graphe : étapes, modèles et réglages. Points communs :
+
+- Les noms de modèles sont ceux des modèles officiels. Choisissez les vôtres dans les noeuds de chargement si besoin.
+- Pour une image de référence ou une première image, cochez **Utiliser la node d'entrée de Tchat Comfy** dans le panneau : l'image du noeud **Load Image** part avec votre message.
+- Pour H3, réglez la durée (4 à 15 s) sur le noeud **Durée (s)**, puis mettez la même valeur dans l'option **Durée vidéo H3**. Le prompt et la longueur de la vidéo restent ainsi d'accord.
+- Les exemples n'incluent pas de LoRA : ils marchent avec le modèle de base. Ajoutez un LoRA turbo et baissez les pas pour aller plus vite (voir la note du graphe).
 
 ## Images : fond et taille
 
