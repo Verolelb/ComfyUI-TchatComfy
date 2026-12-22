@@ -755,6 +755,8 @@ const PROFILES = [
   "video_l2va",
   "video_ref",
 ];
+// Sub-profiles shown indented under "Vidéo H3 (auto, sans réf)" in the profile list.
+const PROFILE_INDENTED = new Set(["video_t2va", "video_i2va", "video_fl2va", "video_l2va"]);
 const PROFILE_KEYS = {
   custom: "profileCustom",
   text: "profileText",
@@ -2067,7 +2069,8 @@ function renderProfileOptions() {
   const previous = select.value;
   select.innerHTML = "";
   for (const name of PROFILES) {
-    const option = el("option", null, t(PROFILE_KEYS[name]));
+    const label = t(PROFILE_KEYS[name]);
+    const option = el("option", null, PROFILE_INDENTED.has(name) ? `\u00A0\u00A0\u00A0\u00A0${label}` : label);
     option.value = name;
     select.appendChild(option);
   }
