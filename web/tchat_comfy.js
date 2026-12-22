@@ -3066,7 +3066,9 @@ function messageElement(message) {
 
   const text = el("div", "tchat_comfy-text");
   text.textContent = message.content || "";
-  if (message.role === "assistant" && state.busy && !message.content) {
+  // Only the reply being written shows the moving dots, never an older empty reply.
+  const streaming = message.role === "assistant" && state.busy && message === state.messages[state.messages.length - 1];
+  if (streaming && !message.content) {
     text.classList.add("tchat_comfy-typing");
   }
   bubble.appendChild(text);
