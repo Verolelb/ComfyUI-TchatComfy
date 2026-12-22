@@ -1876,7 +1876,7 @@ function syncH3Checkboxes() {
   }
   const inputRow = document.getElementById("tchat_comfy-input-row");
   if (inputRow) inputRow.classList.toggle("tchat_comfy-fantastic-active", inputEnabled);
-  const omniEnabled = state.config?.omni_audio !== false;
+  const omniEnabled = state.config?.omni_audio === true;
   const omniTop = document.getElementById("tchat_comfy-omni-top");
   if (omniTop) omniTop.checked = omniEnabled;
   const omniState = document.getElementById("tchat_comfy-omni-state");
@@ -3692,7 +3692,7 @@ async function attachH3Media() {
   if (!images.length && !audios.length && !hasVideo) return;
   setStatus(t("h3Attaching"));
   const omni = String(state.config?.omni_model || "").trim();
-  const useOmni = Boolean(omni) && state.config?.omni_audio !== false && (hasVideo || audios.length > 0);
+  const useOmni = Boolean(omni) && state.config?.omni_audio === true && (hasVideo || audios.length > 0);
   const start = state.attachments.length;
   // Loader pictures are reference pictures; the following ones are frames of the video.
   const pictureCount = Math.min(
@@ -3843,7 +3843,7 @@ async function sendMessage() {
     state.config.profile_styles = { ...(state.config.profile_styles || {}), [profile]: style };
   }
   const omniModel = String(state.config?.omni_model || "").trim();
-  const omniAudioOn = Boolean(omniModel) && state.config?.omni_audio !== false;
+  const omniAudioOn = Boolean(omniModel) && state.config?.omni_audio === true;
   if (!omniAudioOn && state.pendingAudios.length) {
     // Gemma 4 is off for sound: send the audio through Whisper instead.
     setStatus(t("whisperBusy"));
