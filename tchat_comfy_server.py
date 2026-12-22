@@ -521,8 +521,8 @@ def _profile_prompt(profile):
 
 
 def _with_duration_reminder(messages, profile, duration):
-    """Repeat the target duration in the last user message for the keyframe profiles."""
-    if profile not in ("video_fl2va", "video_l2va"):
+    """Repeat the target duration in the last user message for the base H3 profiles."""
+    if profile not in VIDEO_MODE_PROFILES:
         return messages
     seconds = int(_clean_duration(duration))
     mark = "%d.00-second mark" % seconds
@@ -531,10 +531,16 @@ def _with_duration_reminder(messages, profile, duration):
             "Durée cible : %d secondes. Dans la première ligne (alignement), "
             "Picture 2 est au %s." % (seconds, mark)
         )
-    else:
+    elif profile == "video_l2va":
         reminder = (
             "Durée cible : %d secondes. Dans la première ligne (alignement), "
             "<Picture 1> est au %s." % (seconds, mark)
+        )
+    else:
+        reminder = (
+            "Durée cible : %d secondes. Tout le prompt doit tenir dans %d secondes : "
+            "le dernier plan commence avant %d secondes et aucun plan ne porte "
+            "d'heure à %d secondes ou après." % (seconds, seconds, seconds, seconds)
         )
     for index in range(len(messages) - 1, -1, -1):
         message = messages[index]
