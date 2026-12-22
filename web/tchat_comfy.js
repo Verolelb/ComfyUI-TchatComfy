@@ -5169,12 +5169,20 @@ function resolveNodeOutput(graph, nodeId, slot, depth, seen, instance) {
   return null;
 }
 
+function linkedDurationSeconds(value) {
+  let seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  // A frame count (for example a 24 fps H3 "length" output) can be wired into the seconds input.
+  if (seconds > 15) seconds = seconds / 24;
+  return clampH3Duration(seconds);
+}
+
 function readNodeDurationFor(node) {
   const input = linkedDurationInput(node);
   if (input) {
     // Follow the wire upstream: primitive, math node or subgraph output.
     const value = resolveLinkValue(node.graph || app.graph, input.link, 0, new Set(), null);
-    return Number.isFinite(value) ? clampH3Duration(value) : null;
+    return Number.isFinite(value) ? linkedDurationSeconds(value) : null;
   }
   const widget = durationWidget(node);
   if (!widget) return null;
