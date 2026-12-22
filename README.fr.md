@@ -37,7 +37,7 @@ Un tchat directement dans ComfyUI : il parle à n'importe quel serveur local com
 - Entrée vision : bouton 🖼, collage `Ctrl+V` ou glisser-déposer, jusqu'à 12 images par message, redimensionnées à 1280 px de côté maximum.
 - **Sans fond** et **Réduire**, sous la saisie : détourage des images jointes par le BiRefNet de ComfyUI avant l'envoi, et réduction à un budget en mégapixels (0,5 / 0,8 / 1…) pour alléger l'envoi et le pic de VRAM. Le sélecteur **Portée** choisit les images concernées : images ajoutées ou de référence, images extraites de la vidéo, ou les deux.
 - Documents : bouton ＋ pour joindre des **PDF**, **DOCX** ou fichiers texte (TXT, MD, CSV, JSON…), envoyés au modèle comme contexte.
-- **Utiliser Fantastic : oui / non**, en haut du chat : une case (synchronisée avec la case **Fantastic** du bas et avec l'option de ⚙) qui ajoute au message les médias du **Fantastic H3 Media Loader** ou du **Fantastic H3 Prompt Builder** du graphe. Un bouton **GitHub** ouvre un popup avec le lien du dépôt Fantastic. Voir [Fantastic Loader](#fantastic-loader).
+- **Utiliser Fantastic : oui / non**, dans ⚙ : une case qui ajoute au message les médias du **Fantastic H3 Media Loader** ou du **Fantastic H3 Prompt Builder** du graphe. Un bouton **GitHub** ouvre un popup avec le lien du dépôt Fantastic. Voir [Fantastic Loader](#fantastic-loader).
 - **Utiliser la node d'entrée de Tchat Comfy : oui / non**, juste en dessous : une case qui ajoute au message les médias branchés sur la node **Tchat Comfy Input** du graphe (images de référence, vidéos, son des vidéos et sons de référence). Voir [Node d'entrée Tchat Comfy](#node-dentrée-tchat-comfy).
 - **Utiliser Gemma 4 pour lire le son : oui / non**, en haut du chat : une case (enregistrée dans `config.json`, `omni_audio`, oui par défaut) qui choisit qui lit le son des messages. Sur **oui**, le modèle audio/vidéo réglé dans ⚙ (Gemma 4) reçoit le son joint lui-même (WAV, en `input_audio`), avec les images de la vidéo : celui du Fantastic Loader, celui de la node Tchat Comfy Input, ou, si elle n'apporte pas de média, celui du node MiniMax H3 Reference to Video quand Utiliser Fantastic est sur non. Sur **non**, ou si aucun modèle audio/vidéo n'est réglé dans ⚙, Whisper transcrit le son en texte et le modèle principal répond. Les messages texte, images et vidéos sans son restent toujours sur le modèle principal.
 - Entrée audio : bouton 🎙, enregistrement du micro et transcription locale (faster-whisper), avec envoi automatique de la transcription.
@@ -159,9 +159,8 @@ Le lanceur est réglé pour cohabiter avec ComfyUI : `-ctk/-ctv q8_0` divise le 
 | `⏹` | arrête la réponse en cours, ou le workflow qui tourne |
 | `⚡ Run` | envoie le texte dans la node et lance le workflow |
 | `Choisissez votre profil` + liste + champ style | choisit le profil de réponse (personnalisé, texte, image, vidéo H3, vidéo H3 réf) et applique un style manuel |
-| `Utiliser Fantastic : oui / non` + bouton `GitHub` | ajoute les médias Fantastic au message ; le bouton ouvre un popup avec le lien du dépôt |
+| `Utiliser Fantastic : oui / non` + bouton `GitHub` (dans ⚙) | ajoute les médias Fantastic au message ; le bouton ouvre un popup avec le lien du dépôt |
 | `Utiliser la node d'entrée de Tchat Comfy : oui / non` | ajoute les médias branchés sur la node **Tchat Comfy Input** du graphe |
-| `Fantastic` (sous la saisie) | même case que celle du haut, pratique quand on rédige ; les deux restent synchronisées |
 | `Envoyer` | envoie le message au modèle |
 
 Le raisonnement éventuel s'affiche dans un bloc repliable au-dessus de la réponse, et un bouton `Copier` accompagne chaque réponse. Sous chacun de tes propres messages, `✎ Éditer` recharge la demande dans la saisie — le message est retiré avec tout ce qui le suivait, à toi de corriger puis d'envoyer — et `↻ Renvoyer` rejoue la demande à l'identique, images et documents compris. Le bouton `⧉ Copier`, placé à côté de `✎ Éditer`, copie la demande entière — texte, images et documents — : recollée dans la saisie avec `Ctrl+V`, elle revient à l'identique ; collée dans un autre logiciel, elle donne le texte et le contenu des documents. Le bouton `🔁 Répéter` met la demande en boucle : dès qu'un run ComfyUI se termine, la demande repart dans le chat comme si tu venais de l'écrire, la réponse du modèle est envoyée aussitôt au workflow, et ainsi de suite ; `⏹ Arrêter`, un run en erreur, un run interrompu ou une réponse vide mettent fin à la répétition.
@@ -192,7 +191,7 @@ Après chaque réponse d'un profil vidéo H3, le serveur contrôle le prompt : c
 
 ## Fantastic Loader
 
-L'option s'appelle **Fantastic Loader en entrée** dans ⚙ et **Utiliser Fantastic** en haut du chat. Les trois commandes (celle du haut, la case **Fantastic** sous la saisie et la case de ⚙) sont synchronisées et enregistrées dans `config.json` (`h3_input`), désactivée par défaut.
+L'option s'appelle **Utiliser Fantastic** dans ⚙. Elle est enregistrée dans `config.json` (`h3_input`), désactivée par défaut.
 
 Quand elle est cochée, à l'envoi du message, le panneau lit les médias chargés dans la node **Fantastic H3 Media Loader** du graphe (images, vidéos, audio, avec leur découpage et leur état actif/inactif) : le message les porte déjà, sans lancer le workflow avant. Les images sont envoyées comme images, les vidéos comme 3 images fixes chacune, et l'audio est transcrit en texte avec Whisper. Si aucun media loader n'est visible dans le graphe, les médias du dernier run du **Fantastic H3 Prompt Builder** sont utilisés à la place. Rien à copier-coller.
 
@@ -302,7 +301,7 @@ Le bouton ⚙ du panneau permet de modifier :
 | Seuil de silence | `-45 dB` | de `-70 dB` à `-15 dB` |
 | Décharger automatiquement le modèle après chaque réponse | activé | libère la mémoire GPU |
 | Accès Internet (recherche web + ouverture d'URL) | désactivé | outils web côté serveur |
-| Fantastic Loader en entrée (images, vidéos, audio du workflow) | désactivé | reprend les médias d'une node Fantastic H3 Prompt Builder / Media Loader après un run, pour le message suivant |
+| Utiliser Fantastic (images, vidéos, audio du workflow) | désactivé | reprend les médias d'une node Fantastic H3 Prompt Builder / Media Loader après un run, pour le message suivant |
 | Modèle de transcription audio | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
 | Langue de la transcription | détection auto | français, anglais, détection auto, espagnol, allemand, italien |
 

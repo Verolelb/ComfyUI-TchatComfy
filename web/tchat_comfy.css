@@ -122,6 +122,25 @@
   outline: none;
 }
 
+.tchat_comfy-autounload-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tchat_comfy-fg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tchat_comfy-autounload-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #3fb950;
+}
+
 #tchat_comfy-prompt-select {
   flex: 1;
   text-overflow: ellipsis;
@@ -527,6 +546,25 @@
   border-color: var(--tchat_comfy-accent);
 }
 
+#tchat_comfy-settings .tchat_comfy-fantastic-row {
+  padding: 8px 10px;
+  border: 1px solid var(--tchat_comfy-border);
+  border-radius: 8px;
+}
+
+#tchat_comfy-settings .tchat_comfy-fantastic-toggle {
+  flex-direction: row;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tchat_comfy-fg);
+}
+
+#tchat_comfy-settings .tchat_comfy-fantastic-toggle input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
+
 .tchat_comfy-spacer {
   flex: 1;
 }
@@ -782,6 +820,16 @@
   display: flex;
   gap: 8px;
   margin-top: auto;
+}
+
+#tchat_comfy-settings .tchat_comfy-settings-footer {
+  position: sticky;
+  bottom: -14px;
+  z-index: 1;
+  margin: auto -14px -14px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--tchat_comfy-border);
+  background: var(--tchat_comfy-panel);
 }
 
 .tchat_comfy-popup {

@@ -23,17 +23,6 @@ class TchatComfyPrompt(io.ComfyNode):
         return io.NodeOutput(prompt)
 
 
-class TchatComfyPromptLegacy(TchatComfyPrompt):
-    """Old node type kept so workflows saved with the previous name still load."""
-
-    @classmethod
-    def define_schema(cls):
-        schema = TchatComfyPrompt.define_schema()
-        schema.node_id = "TchatBonsaiPrompt"
-        schema.display_name = "Tchat Comfy Prompt (old workflows)"
-        return schema
-
-
 def _sorted_group(group):
     """Values of an Autogrow input, in slot order (image_0, image_1...)."""
     if not isinstance(group, dict):
@@ -179,4 +168,4 @@ class TchatComfyInput(io.ComfyNode):
 
 class TchatComfyExtension(ComfyExtension):
     async def get_node_list(self):
-        return [TchatComfyPrompt, TchatComfyPromptLegacy, TchatComfyInput]
+        return [TchatComfyPrompt, TchatComfyInput]

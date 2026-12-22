@@ -37,7 +37,7 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 - Vision input: 🖼 button, `Ctrl+V` paste or drag and drop, up to 12 images per message, resized to 1280 px on the long side.
 - **No BG** and **Shrink**, under the input: cut-out of added images with ComfyUI's BiRefNet before sending, and resizing to a megapixel budget (0.5 / 0.8 / 1…) to lighten the upload and the VRAM peak. The **Scope** picker chooses the images concerned: added or reference pictures, frames extracted from the video, or both.
 - Documents: ＋ button to attach **PDF**, **DOCX** or text files (TXT, MD, CSV, JSON…), sent to the model as context.
-- **Use Fantastic: yes / no**, at the top of the chat: a checkbox (kept in sync with the **Fantastic** checkbox under the input bar and with the ⚙ option) that adds to the message the media of the graph's **Fantastic H3 Media Loader** or **Fantastic H3 Prompt Builder**. A **GitHub** button opens a popup with the Fantastic repository link. See [Fantastic Loader](#fantastic-loader).
+- **Use Fantastic: yes / no**, in ⚙: a checkbox that adds to the message the media of the graph's **Fantastic H3 Media Loader** or **Fantastic H3 Prompt Builder**. A **GitHub** button opens a popup with the Fantastic repository link. See [Fantastic Loader](#fantastic-loader).
 - **Use the Tchat Comfy input node: yes / no**, just below: a checkbox that adds to the message the media wired into the graph's **Tchat Comfy Input** node (reference pictures, videos, video sounds and reference sounds). See [Tchat Comfy Input node](#tchat-comfy-input-node).
 - **Use Gemma 4 to hear the sound: yes / no**, at the top of the chat: a checkbox (saved in `config.json`, `omni_audio`, on by default) that picks who reads the sound of messages. On **yes**, the audio/video model set in ⚙ (Gemma 4) receives the attached sound itself (WAV, as `input_audio`), with the video frames: audio from the Fantastic Loader, from the Tchat Comfy Input node, or, when that node brings no media, from the MiniMax H3 Reference to Video node with Use Fantastic off. On **no**, or when no audio/video model is set in ⚙, Whisper turns the sound into text and the main model answers. Text, image and silent video messages always stay on the main model.
 - Audio input: 🎙 button, microphone recording and local transcription (faster-whisper), with automatic sending of the transcription.
@@ -159,9 +159,8 @@ The launcher is tuned to share the card with ComfyUI: `-ctk/-ctv q8_0` halves th
 | `⏹` | stops the running answer, or the workflow that is running |
 | `⚡ Run` | sends the text into the node and runs the workflow |
 | `Choose your profile` + list + style field | picks the answer profile (custom, text, image, H3 video, H3 reference video) and applies a manual style |
-| `Use Fantastic: yes / no` + `GitHub` button | adds the Fantastic media to the message; the button opens a popup with the repository link |
+| `Use Fantastic: yes / no` + `GitHub` button (in ⚙) | adds the Fantastic media to the message; the button opens a popup with the repository link |
 | `Use the Tchat Comfy input node: yes / no` | adds the media wired into the graph's **Tchat Comfy Input** node |
-| `Fantastic` (under the input) | same checkbox as the top one, handy while typing; both stay in sync |
 | `Send` | sends the message to the model |
 
 Any reasoning appears in a collapsible block above the answer, and every answer has a `Copy` button. Under each of your own messages, `✎ Edit` loads the request back into the input — the message and everything after it are removed, so you can fix it and send again — and `↻ Resend` replays the request exactly, images and documents included. The `⧉ Copy` button next to `✎ Edit` copies the entire request — text, images and documents — so pasting it back with `Ctrl+V` restores it unchanged, and pasting it into another app gives you the text plus the document contents. The `🔁 Repeat run` button turns the request into a loop: every time a ComfyUI run finishes, the request goes back into the chat as if you had just typed it, the model's answer is sent to the workflow straight away, and so on; `⏹ Stop`, a failed run, an interrupted run or an empty answer end the repetition.
@@ -192,7 +191,7 @@ After each answer of an H3 video profile, the server checks the prompt: required
 
 ## Fantastic Loader
 
-The option is called **Fantastic Loader input** in ⚙ and **Use Fantastic** at the top of the chat. All three controls (the top one, the **Fantastic** checkbox under the input and the ⚙ checkbox) stay in sync and are saved in `config.json` (`h3_input`), off by default.
+The option is called **Use Fantastic** in ⚙. It is saved in `config.json` (`h3_input`), off by default.
 
 When it is checked, at send time the panel reads the media loaded in the graph's **Fantastic H3 Media Loader** node (pictures, videos, audio, with their trim and enabled state), so the message already carries them without running the workflow first. Pictures are sent as images, videos as up to 3 still frames each, and audio is transcribed to text with Whisper. If no media loader is visible in the graph, the media of the last run of the **Fantastic H3 Prompt Builder** is used instead. Nothing to copy-paste.
 
@@ -302,7 +301,7 @@ The ⚙ button in the panel lets you change:
 | Silence threshold | `-45 dB` | from `-70 dB` to `-15 dB` |
 | Unload the model automatically after each answer | on | frees GPU memory |
 | Internet access (web search + URL opening) | off | server-side web tools |
-| Fantastic Loader input (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
+| Use Fantastic (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
 | Audio transcription model | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` |
 | Transcription language | Auto-detect | French, English, auto-detect, Spanish, German, Italian |
 

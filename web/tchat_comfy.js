@@ -2,8 +2,8 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const NODE_TYPE = "TchatComfyPrompt";
-const LEGACY_NODE_TYPE = "TchatBonsaiPrompt";
-const NODE_TYPES = [NODE_TYPE, LEGACY_NODE_TYPE];
+const OLD_NODE_TYPE = "TchatBonsaiPrompt";
+const NODE_TYPES = [NODE_TYPE, OLD_NODE_TYPE];
 const MAX_IMAGES = 12;
 const MAX_DOCUMENTS = 3;
 const MAX_IMAGE_SIDE = 1280;
@@ -181,6 +181,9 @@ const I18N = {
     silenceMeterTitle: "Niveau du micro (la barre doit passer au-dessus du trait quand tu parles)",
     silenceDetected: "Silence détecté — envoi de l'enregistrement",
     autoUnload: "Décharger automatiquement le modèle après chaque réponse",
+    autoUnloadShort: "Auto",
+    legacyMigrated: "Ancienne node Tchat Bonsai remplacée par la nouvelle node ({0}). Sauvegarde le workflow.",
+    legacyNodeWarning: "Ancienne node Tchat Bonsai encore présente : le texte lui est aussi envoyé. Recharge le workflow, puis sauvegarde-le.",
     web: "Accès Internet (recherche web + ouverture d'URL)",
     whisperModel: "Modèle de transcription audio",
     transcribeLanguage: "Langue de la transcription",
@@ -252,6 +255,10 @@ const I18N = {
     settingsSaved: "Réglages enregistrés",
     maxTokens: "Tokens maximum par réponse",
     maxTokensHint: "La réponse est coupée à cette longueur : augmente si le texte est tronqué.",
+    disableThinking: "Couper la réflexion du modèle (réponse plus rapide, moins de jetons)",
+    disableThinkingHint: "Coché : le modèle écrit sa réponse sans raisonnement caché.",
+    emptyReply:
+      "La réponse est vide : le modèle a utilisé tous ses jetons ({0}) avant d'écrire sa réponse. Augmente « Tokens maximum par réponse » dans ⚙, ou coche « Couper la réflexion du modèle », puis clique sur « Renvoyer ».",
     ctxSize: "Contexte du serveur",
     ctxSizeHint:
       "64k = plus de texte dans la conversation, 16k = plus de VRAM libre pour ComfyUI. Appliqué au prochain démarrage du serveur (Start Server).",
@@ -517,6 +524,9 @@ const I18N = {
     silenceMeterTitle: "Microphone level (the bar should rise above the marker while you speak)",
     silenceDetected: "Silence detected — sending the recording",
     autoUnload: "Unload the model automatically after each answer",
+    autoUnloadShort: "Auto",
+    legacyMigrated: "Old Tchat Bonsai node replaced by the new node ({0}). Save the workflow.",
+    legacyNodeWarning: "Old Tchat Bonsai node is still present: the text is also sent to it. Reload the workflow, then save it.",
     web: "Internet access (web search + URL opening)",
     whisperModel: "Audio transcription model",
     transcribeLanguage: "Transcription language",
@@ -588,6 +598,10 @@ const I18N = {
     settingsSaved: "Settings saved",
     maxTokens: "Maximum tokens per answer",
     maxTokensHint: "The answer is cut at that length: raise it when the text is truncated.",
+    disableThinking: "Turn off model thinking (faster answer, fewer tokens)",
+    disableThinkingHint: "Checked: the model writes its answer without hidden reasoning.",
+    emptyReply:
+      "The answer is empty: the model used all its tokens ({0}) before writing the answer. Raise \"Maximum tokens per answer\" in ⚙, or tick \"Turn off model thinking\", then click \"Resend\".",
     ctxSize: "Server context",
     ctxSizeHint:
       "64k = more text in the conversation, 16k = more free VRAM for ComfyUI. Applied the next time the server starts (Start Server).",
@@ -855,6 +869,10 @@ function buildPanel() {
       <select id="tchat_comfy-model" data-i18n-title="modelTitle"></select>
       <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-scan-models" data-i18n-title="scanModelsTitle">↻</button>
       <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-unload" data-i18n-title="unloadTitle">⏏</button>
+      <label class="tchat_comfy-autounload-toggle" data-i18n-title="autoUnload">
+        <input type="checkbox" id="tchat_comfy-autounload-top">
+        <span data-i18n="autoUnloadShort">Auto</span>
+      </label>
     </div>
     <div class="tchat_comfy-profile-label" data-i18n="chooseProfile">Choisissez votre profil</div>
     <div class="tchat_comfy-model-row tchat_comfy-profile-row">
@@ -863,14 +881,6 @@ function buildPanel() {
     </div>
     <div class="tchat_comfy-model-row tchat_comfy-prompt-row" id="tchat_comfy-prompt-row">
       <select id="tchat_comfy-prompt-select" data-i18n-title="promptSelectTitle"></select>
-    </div>
-    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-fantastic-row" data-i18n-title="h3InputHint">
-      <label class="tchat_comfy-fantastic-toggle">
-        <input type="checkbox" id="tchat_comfy-fantastic-top">
-        <span data-i18n="fantasticAsk">Utiliser Fantastic :</span>
-        <span class="tchat_comfy-fantastic-state" id="tchat_comfy-fantastic-state">non</span>
-      </label>
-      <button type="button" class="tchat_comfy-fantastic-repo" id="tchat_comfy-fantastic-repo" data-i18n-title="fantasticRepoTitle" data-i18n="fantasticRepoBtn">GitHub</button>
     </div>
     <div class="tchat_comfy-fantastic-row" id="tchat_comfy-input-row" data-i18n-title="tchatInputHint">
       <label class="tchat_comfy-fantastic-toggle">
@@ -1006,6 +1016,11 @@ function buildPanel() {
         <input id="tchat_comfy-cfg-maxtok" type="number" min="256" max="32768" step="256">
         <span class="tchat_comfy-cfg-hint" data-i18n="maxTokensHint">La réponse est coupée à cette longueur.</span>
       </label>
+      <label class="tchat_comfy-check">
+        <input id="tchat_comfy-cfg-nothink" type="checkbox">
+        <span data-i18n="disableThinking">Couper la réflexion du modèle</span>
+        <span class="tchat_comfy-cfg-hint" data-i18n="disableThinkingHint">Coché : le modèle écrit sa réponse sans raisonnement caché.</span>
+      </label>
       <label>
         <span data-i18n="h3Duration">Durée vidéo H3 (secondes)</span>
         <input id="tchat_comfy-cfg-h3dur" type="number" min="4" max="15" step="1">
@@ -1055,10 +1070,14 @@ function buildPanel() {
         <input id="tchat_comfy-cfg-web" type="checkbox">
         <span data-i18n="web">Accès Internet (recherche web + ouverture d'URL)</span>
       </label>
-      <label class="tchat_comfy-check">
-        <input id="tchat_comfy-cfg-h3" type="checkbox">
-        <span data-i18n="h3Input">Fantastic Loader en entrée (images, vidéos, audio du workflow)</span>
-      </label>
+      <div class="tchat_comfy-fantastic-row" id="tchat_comfy-fantastic-row" data-i18n-title="h3InputHint">
+        <label class="tchat_comfy-fantastic-toggle">
+          <input type="checkbox" id="tchat_comfy-fantastic-top">
+          <span data-i18n="fantasticAsk">Utiliser Fantastic :</span>
+          <span class="tchat_comfy-fantastic-state" id="tchat_comfy-fantastic-state">non</span>
+        </label>
+        <button type="button" class="tchat_comfy-fantastic-repo" id="tchat_comfy-fantastic-repo" data-i18n-title="fantasticRepoTitle" data-i18n="fantasticRepoBtn">GitHub</button>
+      </div>
       <div class="tchat_comfy-cfg-hint" data-i18n="h3InputHint">Images, images fixes des vidéos, audio transcrit en texte.</div>
       <label class="tchat_comfy-check">
         <input id="tchat_comfy-cfg-autounload" type="checkbox">
@@ -1076,7 +1095,7 @@ function buildPanel() {
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-whisper-open" data-i18n="openWhisperFolder">📂 Ouvrir le dossier du modèle</button>
       </div>
-      <div class="tchat_comfy-settings-actions">
+      <div class="tchat_comfy-settings-actions tchat_comfy-settings-footer">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-cfg-save" data-i18n="save">Enregistrer</button>
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-close" data-i18n="close">Fermer</button>
       </div>
@@ -1487,6 +1506,13 @@ function bindEvents() {
     syncH3Checkboxes();
     if (state.config) void saveConfig({ omni_audio: enabled });
   });
+  const topAutoUnload = document.getElementById("tchat_comfy-autounload-top");
+  topAutoUnload?.addEventListener("change", () => {
+    const enabled = topAutoUnload.checked;
+    if (state.config) state.config.auto_unload = enabled;
+    syncH3Checkboxes();
+    if (state.config) void saveConfig({ auto_unload: enabled });
+  });
   document.getElementById("tchat_comfy-cfg-whisper")?.addEventListener("change", renderWhisperInfo);
   document.getElementById("tchat_comfy-cfg-whisper-open")?.addEventListener("click", () => {
     void openWhisperFolder();
@@ -1774,7 +1800,7 @@ async function saveConfig(patch) {
   }
 }
 
-const DEFAULT_MAX_TOKENS = 8192;
+const DEFAULT_MAX_TOKENS = 16384;
 const DEFAULT_CTX_SIZE = 65536;
 const CTX_CHOICES = [65536, 32768, 16384];
 
@@ -1827,6 +1853,11 @@ function syncH3Checkboxes() {
   }
   const omniRow = document.getElementById("tchat_comfy-omni-row");
   if (omniRow) omniRow.classList.toggle("tchat_comfy-fantastic-active", omniEnabled);
+  const autoUnloadEnabled = state.config?.auto_unload === true;
+  const unloadCfg = document.getElementById("tchat_comfy-cfg-autounload");
+  if (unloadCfg) unloadCfg.checked = autoUnloadEnabled;
+  const unloadTop = document.getElementById("tchat_comfy-autounload-top");
+  if (unloadTop) unloadTop.checked = autoUnloadEnabled;
 }
 
 function renderOmniOptions() {
@@ -1881,6 +1912,7 @@ function fillSettings() {
   document.getElementById("tchat_comfy-cfg-system").value = state.config.system_prompt || "";
   document.getElementById("tchat_comfy-cfg-temp").value = state.config.temperature;
   document.getElementById("tchat_comfy-cfg-maxtok").value = maxTokensValue();
+  document.getElementById("tchat_comfy-cfg-nothink").checked = state.config.disable_thinking === true;
   document.getElementById("tchat_comfy-cfg-h3dur").value = Math.max(4, Math.min(15, Math.round(Number(state.config.h3_duration) || 6)));
   document.getElementById("tchat_comfy-cfg-maximg").value = maxImages();
   document.getElementById("tchat_comfy-cfg-maxdoc").value = maxDocuments();
@@ -2138,6 +2170,7 @@ async function saveSettings() {
     system_prompt: document.getElementById("tchat_comfy-cfg-system").value,
     temperature: Number(document.getElementById("tchat_comfy-cfg-temp").value),
     max_tokens: Math.max(256, Math.min(32768, Math.round(Number(document.getElementById("tchat_comfy-cfg-maxtok").value) || DEFAULT_MAX_TOKENS))),
+    disable_thinking: document.getElementById("tchat_comfy-cfg-nothink").checked,
     h3_duration: Math.max(4, Math.min(15, Math.round(Number(document.getElementById("tchat_comfy-cfg-h3dur").value) || 6))),
     max_images: Math.max(1, Math.min(64, Math.round(Number(document.getElementById("tchat_comfy-cfg-maximg").value) || MAX_IMAGES))),
     max_documents: Math.max(1, Math.min(30, Math.round(Number(document.getElementById("tchat_comfy-cfg-maxdoc").value) || MAX_DOCUMENTS))),
@@ -2149,7 +2182,7 @@ async function saveSettings() {
     silence_threshold_db: Number(document.getElementById("tchat_comfy-cfg-silence").value),
     auto_unload: document.getElementById("tchat_comfy-cfg-autounload").checked,
     web_enabled: document.getElementById("tchat_comfy-cfg-web").checked,
-    h3_input: document.getElementById("tchat_comfy-cfg-h3").checked,
+    h3_input: document.getElementById("tchat_comfy-fantastic-top").checked,
     omni_model: document.getElementById("tchat_comfy-cfg-omni").value || "",
     transcribe_model: document.getElementById("tchat_comfy-cfg-whisper").value,
     transcribe_language: document.getElementById("tchat_comfy-cfg-language").value,
@@ -3241,7 +3274,7 @@ async function maybeAutoRepeat() {
 
     if (state.repeat !== repeat) return;
     const answer = state.messages[start + 1];
-    if (!answer || answer.role !== "assistant" || answer.error || answer.aborted || !answer.content) {
+    if (!answer || answer.role !== "assistant" || answer.error || answer.aborted || answer.empty || !answer.content) {
       stopRepeat(t("repeatNoAnswer"));
       return;
     }
@@ -3750,6 +3783,11 @@ async function sendMessage() {
     assistant.estimatedTokens = promptTokens + estimateTokens(assistant.content);
     assistant.estimatedPrompt = promptTokens;
   }
+  if (!assistant.error && !assistant.aborted && !assistant.content.trim()) {
+    assistant.empty = true;
+    assistant.content = t("emptyReply", maxTokensValue());
+    renderMessages();
+  }
   if (assistant.usage) {
     addTokenTotals(assistant.usage);
     state.tokens.estimated = false;
@@ -3764,7 +3802,13 @@ async function sendMessage() {
   updateTokenCounter(assistant);
   await saveChat();
 
-  if (state.config?.auto_run !== false && !assistant.error && !assistant.aborted && assistant.content.trim()) {
+  if (
+    state.config?.auto_run !== false &&
+    !assistant.error &&
+    !assistant.aborted &&
+    !assistant.empty &&
+    assistant.content.trim()
+  ) {
     await runPrompt(assistant.content);
   }
   if (!assistant.aborted) updateTargetLabel();
@@ -4018,18 +4062,99 @@ function getReceiverNode() {
   }
   const selectedReceiver = selected.find((node) => NODE_TYPES.includes(node?.type));
   if (selectedReceiver) return selectedReceiver;
-  const nodes = app.graph?._nodes || app.graph?.nodes || [];
-  return nodes.find((node) => NODE_TYPES.includes(node.type)) || null;
+  const nodes = (app.graph?._nodes || app.graph?.nodes || []).filter((node) =>
+    NODE_TYPES.includes(node?.type),
+  );
+  return nodes.find((node) => nodeHasOutputLinks(node)) || nodes.find((node) => node.type === NODE_TYPE) || nodes[0] || null;
 }
 
-function createReceiverNode() {
+function nodeHasOutputLinks(node) {
+  return (node?.outputs || []).some((output) => Array.isArray(output?.links) && output.links.length > 0);
+}
+
+function promptWidgetOf(node) {
+  return node?.widgets?.find((entry) => entry.name === "prompt") || null;
+}
+
+function graphLinkById(graph, id) {
+  if (!graph) return null;
+  if (graph.links instanceof Map) return graph.links.get(id) || null;
+  if (graph._links instanceof Map) return graph._links.get(id) || null;
+  return graph.links?.[id] || null;
+}
+
+function moveOutputLinks(oldNode, newNode) {
+  const graph = oldNode?.graph || app.graph;
+  if (!graph || !newNode) return 0;
+  const linkIds = [...(oldNode.outputs?.[0]?.links || [])];
+  let moved = 0;
+  for (const id of linkIds) {
+    const link = graphLinkById(graph, id);
+    if (!link) continue;
+    const dest =
+      graph.getNodeById?.(link.target_id) || (graph._nodes || []).find((n) => n.id === link.target_id);
+    if (!dest) continue;
+    if (typeof newNode.connect === "function") {
+      newNode.connect(0, dest, link.target_slot);
+      moved += 1;
+    }
+  }
+  return moved;
+}
+
+function graphNodes() {
+  return app.graph?._nodes || app.graph?.nodes || [];
+}
+
+// Moves the links of an old TchatBonsaiPrompt node to a TchatComfyPrompt node,
+// then deletes the old node and the unattached duplicates left by earlier runs.
+function migrateLegacyNodes() {
+  const graph = app.graph;
+  const result = { migrated: 0, remaining: [] };
+  const oldNodes = graphNodes().filter((node) => node?.type === OLD_NODE_TYPE);
+  if (!oldNodes.length) return result;
+  for (const oldNode of oldNodes) {
+    const spare = graphNodes().find(
+      (node) => node?.type === NODE_TYPE && !nodeHasOutputLinks(node),
+    );
+    const target =
+      spare || createReceiverNode(Array.isArray(oldNode.pos) ? [...oldNode.pos] : undefined);
+    if (!target) {
+      result.remaining.push(oldNode);
+      continue;
+    }
+    const oldWidget = promptWidgetOf(oldNode);
+    const targetWidget = promptWidgetOf(target);
+    if (oldWidget && targetWidget && !targetWidget.value) targetWidget.value = oldWidget.value;
+    const moved = moveOutputLinks(oldNode, target);
+    if (!moved) {
+      result.remaining.push(oldNode);
+      continue;
+    }
+    if (typeof graph.remove === "function") graph.remove(oldNode);
+    result.migrated += 1;
+  }
+  if (result.migrated > 0) {
+    for (const node of [...graphNodes()]) {
+      if (node?.type !== NODE_TYPE || nodeHasOutputLinks(node)) continue;
+      if (result.remaining.length && node === getReceiverNode()) continue;
+      graph.remove?.(node);
+    }
+  }
+  graph.setDirtyCanvas?.(true, true);
+  return result;
+}
+
+function createReceiverNode(position) {
   const LiteGraph = window.LiteGraph;
   if (!LiteGraph?.createNode) return null;
   const node = LiteGraph.createNode(NODE_TYPE);
   if (!node) return null;
   app.graph.add(node);
   const mouse = app.canvas?.graph_mouse;
-  node.pos = mouse && Number.isFinite(mouse[0]) ? [mouse[0], mouse[1]] : [200, 200];
+  const hasPosition = Array.isArray(position) && Number.isFinite(position[0]) && Number.isFinite(position[1]);
+  if (hasPosition) node.pos = [position[0], position[1]];
+  else node.pos = mouse && Number.isFinite(mouse[0]) ? [mouse[0], mouse[1]] : [200, 200];
   if (node.setSize) node.setSize([340, 200]);
   node.setDirtyCanvas?.(true, true);
   app.graph.setDirtyCanvas?.(true, true);
@@ -4052,18 +4177,27 @@ async function runPrompt(rawText) {
     toast("warning", t("noText"));
     return;
   }
+  const legacy = migrateLegacyNodes();
   let node = getReceiverNode();
   if (!node) node = createReceiverNode();
   if (!node) {
     toast("error", t("cannotCreate"));
     return;
   }
-  const widget = node.widgets?.find((entry) => entry.name === "prompt");
+  const widget = promptWidgetOf(node);
   if (!widget) {
     toast("error", t("noPromptInput"));
     return;
   }
   widget.value = text;
+  for (const oldNode of graphNodes()) {
+    if (oldNode?.type !== OLD_NODE_TYPE) continue;
+    const oldWidget = promptWidgetOf(oldNode);
+    if (oldWidget) {
+      oldWidget.value = text;
+      oldNode.setDirtyCanvas?.(true, true);
+    }
+  }
   node.setDirtyCanvas?.(true, true);
   app.graph.setDirtyCanvas?.(true, true);
   updateTargetLabel();
@@ -4071,6 +4205,8 @@ async function runPrompt(rawText) {
   try {
     await app.queuePrompt(0, 1);
     toast("success", t("launched", node.id));
+    if (legacy.migrated > 0) toast("warning", t("legacyMigrated", legacy.migrated));
+    if (legacy.remaining.length) toast("warning", t("legacyNodeWarning"));
   } catch (error) {
     toast("error", t("launchFailed", error?.message || error));
   }

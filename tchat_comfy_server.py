@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -72,7 +73,8 @@ CONFIG_DEFAULTS = {
     "models_dir": "",
     "model": "",
     "temperature": 0.8,
-    "max_tokens": 8192,
+    "max_tokens": 16384,
+    "disable_thinking": False,
     "ctx_size": 65536,
     "mmproj_offload": True,
     "system_prompt": DEFAULT_SYSTEM_PROMPT,
@@ -1305,9 +1307,10 @@ async def _stream_round(
         "stream": True,
         "stream_options": {"include_usage": True},
     }
-    if _is_omni_model(model, config):
+    if _is_omni_model(model, config) or config.get("disable_thinking"):
         # Gemma 4 spends thousands of hidden thinking tokens before its answer.
         # Turn thinking off for it so the reply comes much faster.
+        # The same switch is offered for every model in the settings (disable_thinking).
         body["reasoning"] = {"enabled": False}
         body["chat_template_kwargs"] = {"enable_thinking": False}
     if tools:
@@ -2350,6 +2353,96 @@ def _stop_process(process):
         pass
 
 
+def _explorer_window_ids():
+    """Return the visible Explorer window handles, or None when not on Windows."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        found = set()
+
+        def callback(hwnd, _lparam):
+            buf = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(hwnd, buf, 64)
+            if buf.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
+                found.add(int(hwnd))
+            return True
+
+        user32.EnumWindows(proc(callback), 0)
+        return found
+    except Exception:  # noqa: BLE001 - keep the folder open even if focus fails
+        return None
+
+
+def _foreground_explorer_window(existing, folder_name):
+    """Wait for the Explorer window just opened, then bring it to the front.
+
+    Windows opens a folder from a background process behind the browser (focus
+    stealing protection). Restoring the new CabinetWClass window and pressing Alt
+    lifts that protection so the folder shows up in front of the user.
+    """
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        user32.BringWindowToTop.argtypes = [wintypes.HWND]
+        proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def windows():
+            found = {}
+
+            def callback(hwnd, _lparam):
+                buf = ctypes.create_unicode_buffer(64)
+                user32.GetClassNameW(hwnd, buf, 64)
+                if buf.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
+                    title = ctypes.create_unicode_buffer(260)
+                    user32.GetWindowTextW(hwnd, title, 260)
+                    found[int(hwnd)] = title.value
+                return True
+
+            user32.EnumWindows(proc(callback), 0)
+            return found
+
+        target = None
+        deadline = time.time() + 4.0
+        while time.time() < deadline:
+            current = windows()
+            new = [h for h in current if h not in existing]
+            named = [h for h in new if current[h].lower() == folder_name.lower()]
+            if named or new:
+                target = (named or new)[0]
+                break
+            time.sleep(0.15)
+        if target is None:
+            # Explorer reused a window that was already open on this folder.
+            for hwnd, title in windows().items():
+                if title.lower() == folder_name.lower():
+                    target = hwnd
+                    break
+        if target is None:
+            return
+        user32.ShowWindow(target, 9)  # SW_RESTORE
+        # A synthetic Alt press lifts the foreground lock of Windows.
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(target)
+        user32.BringWindowToTop(target)
+    except Exception:  # noqa: BLE001 - the folder is already open, focus is a bonus
+        pass
+
+
 @routes.post("/tchat_comfy/open_folder")
 async def tchat_comfy_open_folder(request):
     """Open the models folder (or the folder given in ``path``) in the file browser."""
@@ -2371,7 +2464,14 @@ async def tchat_comfy_open_folder(request):
         )
     try:
         if os.name == "nt":
+            existing = _explorer_window_ids()
             os.startfile(folder)  # noqa: S606 - opens the user's own models folder
+            if existing is not None:
+                threading.Thread(
+                    target=_foreground_explorer_window,
+                    args=(existing, os.path.basename(os.path.normpath(folder))),
+                    daemon=True,
+                ).start()
         elif sys.platform == "darwin":
             subprocess.Popen(["open", folder])
         else:
