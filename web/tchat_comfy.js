@@ -4582,7 +4582,12 @@ async function shrinkAttachments() {
   }
 }
 
+// Cut-out results kept per picture: the same workflow picture is not cut out again on the next message.
+const bgRemovalCache = new Map();
+
 async function removeImageBackground(dataUrl) {
+  const key = `${megapixelTarget()}|${dataUrl}`;
+  if (bgRemovalCache.has(key)) return bgRemovalCache.get(key);
   setStatus(t("removeBgBusy"));
   const response = await api.fetchApi("/tchat_comfy/remove_background", {
     method: "POST",
@@ -4598,6 +4603,8 @@ async function removeImageBackground(dataUrl) {
   if (!response.ok || !payload.image) {
     throw new Error(payload.error || response.statusText);
   }
+  if (bgRemovalCache.size >= 32) bgRemovalCache.delete(bgRemovalCache.keys().next().value);
+  bgRemovalCache.set(key, payload.image);
   return payload.image;
 }
 
@@ -4907,7 +4914,16 @@ function durationWidget(node) {
   return node?.widgets?.find?.((widget) => widget.name === "h3_duration") || null;
 }
 
+// The duration widget turned into an input and wired to another node.
+function linkedDurationInput(node) {
+  return (
+    (node?.inputs || []).find((item) => item?.name === "h3_duration" && item.link != null) || null
+  );
+}
+
 function setNodeDuration(node, seconds) {
+  // A linked duration comes from its source node: never overwrite it from the options.
+  if (linkedDurationInput(node)) return;
   const widget = durationWidget(node);
   if (!widget) return;
   const value = clampH3Duration(seconds);
@@ -4935,10 +4951,147 @@ async function saveNodeDuration(value) {
   await saveConfig({ h3_duration: seconds });
 }
 
+function graphNodeById(graph, id) {
+  if (!graph || id === null || id === undefined) return null;
+  if (typeof graph.getNodeById === "function") {
+    const node = graph.getNodeById(id);
+    if (node) return node;
+  }
+  if (graph._nodes_by_id && graph._nodes_by_id[id]) return graph._nodes_by_id[id];
+  const nodes = graph._nodes || graph.nodes || [];
+  return nodes.find((node) => String(node.id) === String(id)) || null;
+}
+
+function graphLinkList(graph) {
+  const links = graph?.links;
+  if (!links) return [];
+  if (typeof links.values === "function") return [...links.values()];
+  if (Array.isArray(links)) return links;
+  return Object.values(links);
+}
+
+function findGraphLink(graph, linkId) {
+  if (!graph || linkId == null) return null;
+  if (typeof graph.getLink === "function") {
+    const link = graph.getLink(linkId);
+    if (link) return link;
+  }
+  return graphLinkList(graph).find((link) => String(link.id) === String(linkId)) || null;
+}
+
+function mathExpressionValue(node, graph, depth, seen, instance) {
+  const widget = (node.widgets || []).find((item) => item?.name === "expression");
+  const expression = widget ? String(widget.value || "") : "";
+  if (!expression) return null;
+  const vars = {};
+  for (const input of node.inputs || []) {
+    const match = String(input?.name || "").match(/^values\.([A-Za-z_][A-Za-z0-9_]*)$/);
+    if (!match || input.link == null) continue;
+    const value = resolveLinkValue(graph, input.link, depth + 1, seen, instance);
+    if (!Number.isFinite(value)) return null;
+    vars[match[1]] = Number(value);
+  }
+  try {
+    const names = Object.keys(vars);
+    const scope = {
+      max: Math.max,
+      min: Math.min,
+      round: Math.round,
+      floor: Math.floor,
+      ceil: Math.ceil,
+      abs: Math.abs,
+      pow: Math.pow,
+      sqrt: Math.sqrt,
+      sin: Math.sin,
+      cos: Math.cos,
+      tan: Math.tan,
+      log: Math.log,
+      exp: Math.exp,
+      pi: Math.PI,
+    };
+    const fn = new Function(...names, ...Object.keys(scope), `return (${expression});`);
+    const result = fn(...names.map((name) => vars[name]), ...Object.values(scope));
+    return Number.isFinite(result) ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+// Follow a link inside a graph (root graph or subgraph) to a number.
+function resolveLinkValue(graph, linkId, depth = 0, seen = new Set(), instance = null) {
+  if (depth > 16) return null;
+  const link = findGraphLink(graph, linkId);
+  if (!link) return null;
+  return resolveNodeOutput(graph, link.origin_id, link.origin_slot, depth + 1, seen, instance);
+}
+
+function resolveNodeOutput(graph, nodeId, slot, depth, seen, instance) {
+  if (depth > 16) return null;
+  // A subgraph input: use what the subgraph instance gets, or its promoted widget.
+  if (String(nodeId) === "-10") {
+    const def = instance?.subgraph;
+    const name = def?.inputs?.[Number(slot)]?.name;
+    if (!instance || !name) return null;
+    const input = (instance.inputs || []).find((item) => item?.name === name);
+    if (input && input.link != null && instance.graph) {
+      return resolveLinkValue(instance.graph, input.link, depth + 1, seen, null);
+    }
+    const widget = (instance.widgets || []).find((item) => item?.name === name);
+    if (widget && Number.isFinite(Number(widget.value))) return Number(widget.value);
+    return null;
+  }
+  const node = graphNodeById(graph, nodeId);
+  if (!node || seen.has(node)) return null;
+  seen.add(node);
+  if (node.subgraph) {
+    const def = node.subgraph;
+    const target = graphLinkList(def).find(
+      (link) => String(link.target_id) === "-20" && Number(link.target_slot) === Number(slot)
+    );
+    if (!target) return null;
+    return resolveNodeOutput(def, target.origin_id, target.origin_slot, depth + 1, seen, node);
+  }
+  const type = String(node.type || node.comfyClass || "");
+  if (/mathexpression/i.test(type)) return mathExpressionValue(node, graph, depth, seen, instance);
+  // A value widget fed by a link (for example a Primitive node linked to a subgraph input).
+  for (const input of node.inputs || []) {
+    if (!input || input.link == null) continue;
+    const name = String(input.name || "");
+    if (/^(value|seconds|duration|float|int|number)$/i.test(name) || /^primitive/i.test(type)) {
+      const linked = resolveLinkValue(graph, input.link, depth + 1, seen, instance);
+      if (Number.isFinite(linked)) return linked;
+    }
+  }
+  const widgets = node.widgets || [];
+  const named = widgets.find((item) =>
+    /^(value|seconds|duration|length|float|int|number)$/i.test(item?.name || "")
+  );
+  const numeric = named || widgets.find((item) => item && typeof item.value === "number");
+  if (numeric && Number.isFinite(Number(numeric.value))) return Number(numeric.value);
+  for (const input of node.inputs || []) {
+    if (!input || input.link == null) continue;
+    const linked = resolveLinkValue(graph, input.link, depth + 1, seen, instance);
+    if (Number.isFinite(linked)) return linked;
+  }
+  return null;
+}
+
+function readNodeDurationFor(node) {
+  const input = linkedDurationInput(node);
+  if (input) {
+    // Follow the wire upstream: primitive, math node or subgraph output.
+    const value = resolveLinkValue(node.graph || app.graph, input.link, 0, new Set(), null);
+    return Number.isFinite(value) ? clampH3Duration(value) : null;
+  }
+  const widget = durationWidget(node);
+  if (!widget) return null;
+  return clampH3Duration(widget.value);
+}
+
 function readNodeDuration() {
   for (const node of tchatInputNodes()) {
-    const widget = durationWidget(node);
-    if (widget) return clampH3Duration(widget.value);
+    const value = readNodeDurationFor(node);
+    if (value !== null) return value;
   }
   return null;
 }
@@ -4951,12 +5104,11 @@ async function syncDurationFromNodes() {
   await saveNodeDuration(value);
 }
 
-// Catches a change made in the node widget even when its callback is not called.
+// Catches a change made in the node widget (or its linked source) even without a callback.
 function watchDurationWidgets() {
   for (const node of tchatInputNodes()) {
-    const widget = durationWidget(node);
-    if (!widget) continue;
-    const value = clampH3Duration(widget.value);
+    const value = readNodeDurationFor(node);
+    if (value === null) continue;
     if (node.__tchatDurationSeen === undefined) {
       node.__tchatDurationSeen = value;
       continue;
@@ -4964,6 +5116,24 @@ function watchDurationWidgets() {
     if (node.__tchatDurationSeen === value) continue;
     node.__tchatDurationSeen = value;
     if (value !== clampH3Duration(state.config?.h3_duration)) void saveNodeDuration(value);
+  }
+}
+
+// Follow a duration saved by the server when the Tchat Comfy Input node ran.
+async function refreshServerDuration() {
+  try {
+    const response = await api.fetchApi("/tchat_comfy/h3_duration", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    const seconds = clampH3Duration(data.h3_duration);
+    if (state.config && seconds !== clampH3Duration(state.config.h3_duration)) {
+      state.config.h3_duration = seconds;
+      const input = document.getElementById("tchat_comfy-cfg-h3dur");
+      if (input) input.value = seconds;
+    }
+    for (const node of tchatInputNodes()) setNodeDuration(node, seconds);
+  } catch {
+    /* keep the current duration */
   }
 }
 
@@ -4976,8 +5146,9 @@ function bindDurationNode(node) {
       void saveNodeDuration(value);
     };
   }
+  const value = readNodeDurationFor(node);
+  if (value !== null) node.__tchatDurationSeen = node.__tchatDurationSeen ?? value;
   if (state.config) setNodeDuration(node, state.config.h3_duration);
-  else if (widget) node.__tchatDurationSeen = widget.value;
 }
 
 app.registerExtension({
@@ -4989,6 +5160,8 @@ app.registerExtension({
     renderMessages();
     void checkFirstRun();
     api.addEventListener("execution_success", () => {
+      // The node sends the duration it really ran with (also when it comes from a linked node).
+      void refreshServerDuration();
       if (state.repeat?.busy) {
         state.repeat.pending = true;
         return;

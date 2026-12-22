@@ -1621,6 +1621,12 @@ async def tchat_comfy_input_media(request):
     return web.json_response(data)
 
 
+@routes.get("/tchat_comfy/h3_duration")
+async def tchat_comfy_h3_duration(request):
+    """Current H3 video duration, so the panel follows a value set by a linked node."""
+    return web.json_response({"h3_duration": _clean_duration(load_config().get("h3_duration"))})
+
+
 @routes.post("/tchat_comfy/input_media")
 async def tchat_comfy_input_media_from_graph(request):
     """Read the media wired into the Tchat Comfy Input node, from the graph."""
@@ -1858,6 +1864,15 @@ def _capture_h3_bundle(bundle, store=None, lock=None):
 
 def capture_tchat_input_bundle(bundle):
     """Keep the media wired into the Tchat Comfy Input node, for the chat panel."""
+    if isinstance(bundle, dict):
+        # The duration the node really received (from its widget or a linked node).
+        try:
+            seconds = int(round(float(bundle.get("h3_duration"))))
+        except (TypeError, ValueError):
+            seconds = None
+        if seconds is not None and 4 <= seconds <= 15:
+            if int(load_config().get("h3_duration") or 0) != seconds:
+                save_config({"h3_duration": seconds})
     _capture_h3_bundle(bundle, _TCHAT_CAPTURE, _TCHAT_LOCK)
 
 
@@ -3580,6 +3595,9 @@ _BG_REMOVAL_INFERENCE_SIZE = 1024
 _BG_REMOVAL_MIN_INFERENCE = 256
 _BG_REMOVAL_MODELS = {}
 _BG_REMOVAL_LOCK = threading.Lock()
+# Keep BiRefNet loaded between the pictures of one message, then free it after a short idle.
+_BG_REMOVAL_IDLE_SECONDS = 20
+_BG_REMOVAL_TIMER = None
 
 
 class _BackgroundRemovalUnavailable(RuntimeError):
@@ -3682,6 +3700,31 @@ def _remove_background_blocking(raw, megapixels=0.0):
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
+def _cancel_bg_unload():
+    global _BG_REMOVAL_TIMER
+    timer = _BG_REMOVAL_TIMER
+    _BG_REMOVAL_TIMER = None
+    if timer is not None:
+        timer.cancel()
+
+
+def _idle_bg_unload():
+    global _BG_REMOVAL_TIMER
+    _BG_REMOVAL_TIMER = None
+    _unload_bg_removal_model()
+    log.info("[Tchat Comfy] modèle BiRefNet déchargé après inactivité")
+
+
+def _schedule_bg_unload():
+    """Unload BiRefNet after a short idle time instead of after every picture."""
+    global _BG_REMOVAL_TIMER
+    _cancel_bg_unload()
+    timer = threading.Timer(_BG_REMOVAL_IDLE_SECONDS, _idle_bg_unload)
+    timer.daemon = True
+    _BG_REMOVAL_TIMER = timer
+    timer.start()
+
+
 def _unload_bg_removal_model():
     """Drop the BiRefNet instance right after one picture was cut out, freeing its VRAM."""
     with _BG_REMOVAL_LOCK:
@@ -3729,6 +3772,7 @@ async def tchat_comfy_remove_background(request):
     megapixels = max(0.0, min(8.0, megapixels))
 
     loop = asyncio.get_running_loop()
+    _cancel_bg_unload()
     try:
         data = await loop.run_in_executor(
             None, _remove_background_blocking, raw, megapixels
@@ -3743,9 +3787,6 @@ async def tchat_comfy_remove_background(request):
         return web.json_response(
             {"error": _ui_text("remove_bg_failed", config, error=str(exc))}, status=500
         )
-    try:
-        await loop.run_in_executor(None, _unload_bg_removal_model)
-    except Exception:  # noqa: BLE001 - the picture is already cut out
-        pass
-    log.info("[Tchat Comfy] fond détaché, modèle BiRefNet déchargé")
+    _schedule_bg_unload()
+    log.info("[Tchat Comfy] fond détaché")
     return web.json_response({"image": "data:image/png;base64," + data})

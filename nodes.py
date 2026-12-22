@@ -173,6 +173,7 @@ class TchatComfyInput(io.ComfyNode):
         try:
             from .tchat_comfy_server import capture_tchat_input_bundle
 
+            bundle["h3_duration"] = h3_duration
             capture_tchat_input_bundle(bundle)
         except Exception:  # noqa: BLE001 - never break the workflow run
             pass
