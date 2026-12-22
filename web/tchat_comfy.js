@@ -5159,13 +5159,16 @@ function resolveNodeOutput(graph, nodeId, slot, depth, seen, instance) {
   const named = widgets.find((item) =>
     /^(value|seconds|duration|length|float|int|number)$/i.test(item?.name || "")
   );
-  const numeric = named || widgets.find((item) => item && typeof item.value === "number");
-  if (numeric && Number.isFinite(Number(numeric.value))) return Number(numeric.value);
+  if (named && Number.isFinite(Number(named.value))) return Number(named.value);
+  // A converter node (for example FL_FloatToInt) carries a numeric setting widget,
+  // but its result comes from the linked input: read the link first.
   for (const input of node.inputs || []) {
     if (!input || input.link == null) continue;
     const linked = resolveLinkValue(graph, input.link, depth + 1, seen, instance);
     if (Number.isFinite(linked)) return linked;
   }
+  const numeric = widgets.find((item) => item && typeof item.value === "number");
+  if (numeric && Number.isFinite(Number(numeric.value))) return Number(numeric.value);
   return null;
 }
 
