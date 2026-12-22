@@ -63,9 +63,12 @@ const I18N = {
     omniModel: "Modèle audio/vidéo (Gemma 4)",
     omniModelHint:
       "Choisi dans ⚙ pour lire le son (Gemma 4) à la place de Whisper. La case « Utiliser Gemma 4 pour lire le son » en haut du chat active ou non ce relais. Vide : modèle principal seul, l'audio passe par Whisper.",
+    audioTranscribeAsk: "Transcrire le son :",
+    audioTranscribeHint:
+      "Oui : Whisper transcrit le son joint en texte et le modèle principal répond. Non : le son n'est pas envoyé. Si « Utiliser Gemma 4 pour lire le son » est coché, Gemma 4 lit le son à la place de Whisper.",
     omniAudioAsk: "Utiliser Gemma 4 pour lire le son :",
     omniAudioHint:
-      "Oui : le modèle audio/vidéo (Gemma 4) réglé dans ⚙ reçoit le son joint et répond. Non : Whisper transcrit le son en texte et le modèle principal répond.",
+      "Oui : le modèle audio/vidéo (Gemma 4) réglé dans ⚙ reçoit le son joint et répond, même si « Transcrire le son » est sur non. Non : le son passe par Whisper si « Transcrire le son » est coché, sinon il n'est pas envoyé.",
     omniNone: "Aucun (modèle principal seul)",
     openModels: "📂 Ouvrir le dossier",
     openModelsFailed: "Impossible d'ouvrir le dossier : {0}",
@@ -429,9 +432,12 @@ const I18N = {
     omniModel: "Audio/video model (Gemma 4)",
     omniModelHint:
       "Chosen in ⚙ to hear the sound (Gemma 4) instead of Whisper. The “Use Gemma 4 to hear the sound” checkbox at the top of the chat turns this on or off. Empty: main model only, audio goes through Whisper.",
+    audioTranscribeAsk: "Transcribe the sound:",
+    audioTranscribeHint:
+      "Yes: Whisper turns the attached sound into text and the main model answers. No: the sound is not sent. If “Use Gemma 4 to hear the sound” is checked, Gemma 4 hears the sound instead of Whisper.",
     omniAudioAsk: "Use Gemma 4 to hear the sound:",
     omniAudioHint:
-      "Yes: the audio/video model (Gemma 4) set in ⚙ receives the attached sound and answers. No: Whisper turns the sound into text and the main model answers.",
+      "Yes: the audio/video model (Gemma 4) set in ⚙ receives the attached sound and answers, even when “Transcribe the sound” is off. No: the sound goes through Whisper when “Transcribe the sound” is checked, otherwise it is not sent.",
     omniNone: "None (main model only)",
     openModels: "📂 Open folder",
     openModelsFailed: "Could not open the folder: {0}",
@@ -937,8 +943,13 @@ function buildPanel() {
         <span class="tchat_comfy-fantastic-state" id="tchat_comfy-input-state">non</span>
       </label>
     </div>
-    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-omni-row" data-i18n-title="omniAudioHint">
-      <label class="tchat_comfy-fantastic-toggle">
+    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-omni-row">
+      <label class="tchat_comfy-fantastic-toggle" data-i18n-title="audioTranscribeHint">
+        <input type="checkbox" id="tchat_comfy-transcribe-top">
+        <span data-i18n="audioTranscribeAsk">Transcrire le son :</span>
+        <span class="tchat_comfy-fantastic-state" id="tchat_comfy-transcribe-state">non</span>
+      </label>
+      <label class="tchat_comfy-fantastic-toggle" data-i18n-title="omniAudioHint">
         <input type="checkbox" id="tchat_comfy-omni-top">
         <span data-i18n="omniAudioAsk">Utiliser Gemma 4 pour lire le son :</span>
         <span class="tchat_comfy-fantastic-state" id="tchat_comfy-omni-state">non</span>
@@ -1552,6 +1563,13 @@ function bindEvents() {
     syncH3Checkboxes();
     if (state.config) void saveConfig({ tchat_input: enabled });
   });
+  const topTranscribe = document.getElementById("tchat_comfy-transcribe-top");
+  topTranscribe?.addEventListener("change", () => {
+    const enabled = topTranscribe.checked;
+    if (state.config) state.config.transcribe_audio = enabled;
+    syncH3Checkboxes();
+    if (state.config) void saveConfig({ transcribe_audio: enabled });
+  });
   const topOmni = document.getElementById("tchat_comfy-omni-top");
   topOmni?.addEventListener("change", () => {
     const enabled = topOmni.checked;
@@ -1911,6 +1929,14 @@ function syncH3Checkboxes() {
   }
   const inputRow = document.getElementById("tchat_comfy-input-row");
   if (inputRow) inputRow.classList.toggle("tchat_comfy-fantastic-active", inputEnabled);
+  const transcribeEnabled = state.config?.transcribe_audio === true;
+  const transcribeTop = document.getElementById("tchat_comfy-transcribe-top");
+  if (transcribeTop) transcribeTop.checked = transcribeEnabled;
+  const transcribeState = document.getElementById("tchat_comfy-transcribe-state");
+  if (transcribeState) {
+    transcribeState.textContent = t(transcribeEnabled ? "fantasticYes" : "fantasticNo");
+    transcribeState.classList.toggle("tchat_comfy-fantastic-on", transcribeEnabled);
+  }
   const omniEnabled = state.config?.omni_audio === true;
   const omniTop = document.getElementById("tchat_comfy-omni-top");
   if (omniTop) omniTop.checked = omniEnabled;
@@ -1920,7 +1946,7 @@ function syncH3Checkboxes() {
     omniState.classList.toggle("tchat_comfy-fantastic-on", omniEnabled);
   }
   const omniRow = document.getElementById("tchat_comfy-omni-row");
-  if (omniRow) omniRow.classList.toggle("tchat_comfy-fantastic-active", omniEnabled);
+  if (omniRow) omniRow.classList.toggle("tchat_comfy-fantastic-active", omniEnabled || transcribeEnabled);
   const autoUnloadEnabled = state.config?.auto_unload === true;
   const unloadCfg = document.getElementById("tchat_comfy-cfg-autounload");
   if (unloadCfg) unloadCfg.checked = autoUnloadEnabled;
@@ -3806,6 +3832,7 @@ async function attachH3Media() {
     return;
   }
   renderAttachments();
+  if (state.config?.transcribe_audio !== true) return;
   if (audios.length) setStatus(t("whisperBusy"));
   for (const audio of audios) {
     try {
@@ -3934,14 +3961,16 @@ async function sendMessage() {
   const omniModel = String(state.config?.omni_model || "").trim();
   const omniAudioOn = Boolean(omniModel) && state.config?.omni_audio === true;
   if (!omniAudioOn && state.pendingAudios.length) {
-    // Gemma 4 is off for sound: send the audio through Whisper instead.
-    setStatus(t("whisperBusy"));
-    for (const audio of state.pendingAudios) {
-      try {
-        const transcript = await requestTranscription(audio.data);
-        if (transcript) state.documents.push({ name: t("h3AudioName", audio.name), text: transcript });
-      } catch (error) {
-        toast("error", t("transcribeFailedToast", error.message || error));
+    // Gemma 4 is off for sound: Whisper transcribes it only when sound transcription is on.
+    if (state.config?.transcribe_audio === true) {
+      setStatus(t("whisperBusy"));
+      for (const audio of state.pendingAudios) {
+        try {
+          const transcript = await requestTranscription(audio.data);
+          if (transcript) state.documents.push({ name: t("h3AudioName", audio.name), text: transcript });
+        } catch (error) {
+          toast("error", t("transcribeFailedToast", error.message || error));
+        }
       }
     }
     state.pendingAudios = [];

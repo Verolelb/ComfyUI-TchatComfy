@@ -107,6 +107,7 @@ CONFIG_DEFAULTS = {
     "tchat_input": False,
     "omni_model": "",
     "omni_audio": False,
+    "transcribe_audio": False,
     "language": "en",
 }
 
@@ -183,6 +184,7 @@ def load_config():
     # Older config.json files have no key here: keep the projector in system RAM.
     config["mmproj_offload"] = config.get("mmproj_offload") is not False
     config["omni_audio"] = config.get("omni_audio") is True
+    config["transcribe_audio"] = config.get("transcribe_audio") is True
     config["profile"] = _clean_profile(config.get("profile"))
     config["profile_styles"] = _clean_styles(config.get("profile_styles"))
     config["h3_duration"] = _clean_duration(config.get("h3_duration"))
