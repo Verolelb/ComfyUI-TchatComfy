@@ -767,6 +767,9 @@ _UI_TEXT = {
         "hf_busy": "Un téléchargement est déjà en cours.",
         "download_invalid": "Aucun fichier .gguf valide à télécharger.",
         "download_failed": "Téléchargement impossible : {error}",
+        "delete_invalid": "Aucun fichier de modèle valide à supprimer.",
+        "delete_busy": "Un téléchargement est en cours : attends la fin avant de supprimer un modèle.",
+        "delete_failed": "Suppression impossible : {error}",
         "launch_no_llama": (
             "llama.cpp PrismML n'est pas installé dans launcher/llama-prism : clique sur « Installer llama.cpp PrismML » "
             "dans l'écran Premiers pas (bouton Télécharger un modèle)."
@@ -834,6 +837,9 @@ _UI_TEXT = {
         "hf_busy": "A download is already running.",
         "download_invalid": "No valid .gguf file to download.",
         "download_failed": "Download failed: {error}",
+        "delete_invalid": "No valid model file to delete.",
+        "delete_busy": "A download is running: wait for it to end before deleting a model.",
+        "delete_failed": "Could not delete: {error}",
         "launch_no_llama": (
             "llama.cpp PrismML is not installed in launcher/llama-prism: click \"Install llama.cpp PrismML\" "
             "in the First steps screen (Download a model button)."
@@ -2547,6 +2553,37 @@ def _gemma_offer(flavor):
     }
 
 
+def _file_present(folder, repo, filename, size):
+    """True when the file is on disk in its repository subfolder and complete."""
+    name = os.path.basename(str(filename or ""))
+    if not name:
+        return False
+    path = os.path.join(folder, _repo_folder(repo), name)
+    try:
+        actual = os.path.getsize(path)
+    except OSError:
+        return False
+    wanted = int(size or 0)
+    return actual > 0 and (wanted <= 0 or actual == wanted)
+
+
+def _offer_with_presence(offer, folder):
+    """Copy of an offer with a ``present`` flag on its files, weights and mmproj."""
+    repo = offer.get("repo")
+    result = json.loads(json.dumps(offer))
+    mmproj = result.get("mmproj")
+    if isinstance(mmproj, dict):
+        mmproj["present"] = _file_present(folder, repo, mmproj.get("file"), mmproj.get("size"))
+    weights = [weight for weight in result.get("weights") or [] if isinstance(weight, dict)]
+    for weight in weights:
+        weight["present"] = _file_present(folder, repo, weight.get("file"), weight.get("size"))
+    mm_ok = not isinstance(mmproj, dict) or mmproj.get("present") is True
+    result["present"] = bool(weights) and mm_ok and all(
+        weight.get("present") is True for weight in weights
+    )
+    return result
+
+
 def _detect_gpu():
     try:
         import torch
@@ -2875,6 +2912,14 @@ async def tchat_comfy_setup(request):
     folder = _models_folder(config)
     presets = _scan_presets(folder) if os.path.isdir(folder) else []
     gpu, vram = _detect_gpu()
+    bonsai = {
+        flavor: _offer_with_presence(_bonsai_offer(flavor), folder)
+        for flavor in ("normal", "heretic")
+    }
+    gemma = {
+        flavor: _offer_with_presence(_gemma_offer(flavor), folder)
+        for flavor in ("normal", "heretic")
+    }
     return web.json_response(
         {
             "gpu": gpu,
@@ -2883,8 +2928,8 @@ async def tchat_comfy_setup(request):
             "has_models": bool(presets),
             "presets": [preset["name"] for preset in presets],
             "recommended": "PQ2_0" if vram >= 15000 else "PTQ1_0",
-            "bonsai": {"normal": _bonsai_offer("normal"), "heretic": _bonsai_offer("heretic")},
-            "gemma": {"normal": _gemma_offer("normal"), "heretic": _gemma_offer("heretic")},
+            "bonsai": bonsai,
+            "gemma": gemma,
             "download": _download_state(),
             "llama": {
                 "installed": _llama_installed(),
@@ -3004,6 +3049,72 @@ async def tchat_comfy_download_models(request):
         return web.json_response({"error": _ui_text("download_failed", config, error=str(exc))}, status=400)
     threading.Thread(target=_download_worker, args=(jobs, token, folder), daemon=True).start()
     return web.json_response({"started": True, "count": len(jobs)})
+
+
+@routes.post("/tchat_comfy/models/delete")
+async def tchat_comfy_delete_models(request):
+    """Delete model files already on disk, then refresh the presets and the config."""
+    config = load_config()
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    folder = _models_folder(config)
+    targets = []
+    for item in payload.get("files") or []:
+        if not isinstance(item, dict):
+            continue
+        repo = _clean_repo(item.get("repo"))
+        path = str(item.get("path") or "").strip()
+        if (
+            not repo
+            or not path.lower().endswith(".gguf")
+            or ".." in path
+            or path.startswith("/")
+            or "\\" in path
+        ):
+            continue
+        targets.append(os.path.join(folder, _repo_folder(repo), os.path.basename(path)))
+    if not targets:
+        return web.json_response({"error": _ui_text("delete_invalid", config)}, status=400)
+    with _DOWNLOAD_LOCK:
+        if _DOWNLOAD["active"]:
+            return web.json_response({"error": _ui_text("delete_busy", config)}, status=409)
+    # A running llama-server keeps its model files locked on Windows: stop it first.
+    stopped = False
+    for process in list(_LAUNCHED.values()):
+        if process.poll() is None:
+            _stop_process(process)
+            stopped = True
+    removed = 0
+    for dest in targets:
+        for candidate in (dest, dest + ".part"):
+            try:
+                if not os.path.isfile(candidate):
+                    continue
+                os.remove(candidate)
+                if candidate == dest:
+                    removed += 1
+            except OSError as exc:
+                return web.json_response(
+                    {"error": _ui_text("delete_failed", config, error=str(exc))}, status=400
+                )
+    presets = _scan_presets(folder)
+    if presets:
+        _write_ini(presets)
+    names = [preset["name"] for preset in presets]
+    patch = {}
+    if str(config.get("model") or "") not in names:
+        patch["model"] = next(
+            (name for name in names if "gemma" not in name.lower()), names[0] if names else ""
+        )
+    if str(config.get("omni_model") or "") not in names:
+        patch["omni_model"] = next((name for name in names if "gemma" in name.lower()), "")
+    if patch:
+        save_config(patch)
+    return web.json_response({"removed": removed, "stopped": stopped, "presets": names})
 
 
 @routes.post("/tchat_comfy/models/scan")

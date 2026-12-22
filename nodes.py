@@ -64,6 +64,17 @@ class TchatComfyInput(io.ComfyNode):
             ),
             is_output_node=True,
             inputs=[
+                io.Int.Input(
+                    "h3_duration",
+                    default=6,
+                    min=4,
+                    max=15,
+                    display_name="Video duration (s)",
+                    tooltip=(
+                        "Target duration of the H3 video, from 4 to 15 s. "
+                        "Linked to the H3 video duration option of the Tchat Comfy panel."
+                    ),
+                ),
                 io.Autogrow.Input(
                     "images",
                     optional=True,
@@ -118,7 +129,9 @@ class TchatComfyInput(io.ComfyNode):
         return float("nan")
 
     @classmethod
-    def execute(cls, images=None, videos=None, video_audios=None, audios=None) -> io.NodeOutput:
+    def execute(
+        cls, h3_duration=None, images=None, videos=None, video_audios=None, audios=None
+    ) -> io.NodeOutput:
         pictures = []
         for value in _sorted_group(images):
             try:

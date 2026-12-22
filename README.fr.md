@@ -208,7 +208,7 @@ La node **Tchat Comfy Input** (catégorie **Tchat Comfy**) remplace Fantastic po
 | `video_audios` | son de la vidéo portant le même numéro, jusqu'à 3 |
 | `audios` | sons de référence seuls, jusqu'à 3 |
 
-Les entrées s'ajoutent avec le bouton `+` de chaque groupe, comme sur MiniMax H3 Reference to Video. Quand la node tourne, elle garde les médias (12 images maximum par message) ; le message suivant les envoie au modèle. Si les entrées viennent d'une node **Load Image**, **Load Video** ou **Load Audio**, même à travers des nodes intermédiaires (redimensionnement, `Video Trim`, `Get Video Components`…), le panneau lit aussi les fichiers du graphe à l'envoi, sans attendre un run : changer de vidéo dans **Load Video** suffit pour que le message suivant porte la nouvelle vidéo et son son. Avec le modèle audio/vidéo (Gemma 4), les sons partent en WAV et les images de la vidéo à côté ; sans lui, les sons passent par Whisper. La case **Utiliser la node d'entrée de Tchat Comfy**, sous celle de Fantastic, active l'envoi (`tchat_input` dans `config.json`, désactivée par défaut). Les deux cases peuvent rester cochées ensemble.
+Les entrées s'ajoutent avec le bouton `+` de chaque groupe, comme sur MiniMax H3 Reference to Video. Quand la node tourne, elle garde les médias (12 images maximum par message) ; le message suivant les envoie au modèle. Si les entrées viennent d'une node **Load Image**, **Load Video** ou **Load Audio**, même à travers des nodes intermédiaires (redimensionnement, `Video Trim`, `Get Video Components`…), le panneau lit aussi les fichiers du graphe à l'envoi, sans attendre un run : changer de vidéo dans **Load Video** suffit pour que le message suivant porte la nouvelle vidéo et son son. Avec le modèle audio/vidéo (Gemma 4), les sons partent en WAV et les images de la vidéo à côté ; sans lui, les sons passent par Whisper. La case **Utiliser la node d'entrée de Tchat Comfy**, sous celle de Fantastic, active l'envoi (`tchat_input` dans `config.json`, désactivée par défaut). Les deux cases peuvent rester cochées ensemble. Une node en bypass (violette) ou muette ne donne aucun média : ses fichiers ne sont pas envoyés. Le champ **Video duration (s)** de la node affiche et modifie l'option **Durée vidéo H3**.
 
 ## Images : fond et taille
 
@@ -290,7 +290,7 @@ Le bouton ⚙ du panneau permet de modifier :
 | Prompt système | prompt Tchat Comfy | jusqu'à **128 000 caractères** |
 | Température | `0.8` | créativité du modèle |
 | Tokens maximum par réponse | `8192` | longueur maximale d'une réponse, de 256 à 32768 |
-| Durée vidéo H3 | `6` | de 4 à 15 s ; envoyée aux profils vidéo H3 et vérifiée sur la réponse |
+| Durée vidéo H3 | `6` | de 4 à 15 s ; envoyée aux profils vidéo H3 et vérifiée sur la réponse ; le champ **Video duration (s)** de la node Tchat Comfy Input y est relié |
 | Images maximum par message | `12` | de 1 à 64 |
 | Documents maximum par message | `3` | de 1 à 30 ; chaque document reste limité à 20 Mo et 60 000 caractères |
 | Contexte du serveur | `65536` (64k) | 64k / 32k / 16k ; appliqué au prochain démarrage du serveur |

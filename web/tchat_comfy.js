@@ -114,6 +114,13 @@ const I18N = {
     setupDownloading: "Téléchargement en cours…",
     setupProgress: "{0} ({1}/{2}) — {3} % · {4} sur {5}",
     setupDone: "Téléchargement terminé. Les modèles sont ajoutés à la liste.",
+    setupInstalled: "Installé sur le disque : rien à télécharger.",
+    setupDelete: "Supprimer les fichiers",
+    setupDeleting: "Suppression en cours…",
+    setupDeleteConfirm:
+      "Supprimer les fichiers de modèle sélectionnés ? Le serveur sera arrêté pour libérer les fichiers.",
+    setupDeleteDone: "Modèles supprimés.",
+    setupDeleteFailed: "Suppression impossible : {0}",
     setupDownloadError: "Téléchargement impossible : {0}",
     setupDownloadFailed: "Téléchargement impossible : {0}",
     setupNoFile: "Aucun fichier sélectionné.",
@@ -458,6 +465,13 @@ const I18N = {
     setupDownloading: "Downloading…",
     setupProgress: "{0} ({1}/{2}) — {3} % · {4} of {5}",
     setupDone: "Download finished. The models are added to the list.",
+    setupInstalled: "Installed on disk: nothing to download.",
+    setupDelete: "Delete the files",
+    setupDeleting: "Deleting…",
+    setupDeleteConfirm:
+      "Delete the selected model files? The server will stop to release the files.",
+    setupDeleteDone: "Models deleted.",
+    setupDeleteFailed: "Could not delete: {0}",
     setupDownloadError: "Download failed: {0}",
     setupDownloadFailed: "Download failed: {0}",
     setupNoFile: "No file selected.",
@@ -793,6 +807,7 @@ const state = {
   setupChecked: false,
   setupJob: "",
   serverUp: false,
+  languageChoice: "",
 };
 
 function language() {
@@ -1147,8 +1162,10 @@ function buildPanel() {
         <select id="tchat_comfy-setup-gemma"></select>
       </label>
       <div class="tchat_comfy-cfg-hint" id="tchat_comfy-setup-gemma-size"></div>
+      <div class="tchat_comfy-cfg-hint tchat_comfy-hidden" id="tchat_comfy-setup-installed"></div>
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-setup-download" data-i18n="setupDownload">Télécharger</button>
+        <button type="button" class="tchat_comfy-btn" id="tchat_comfy-setup-delete" data-i18n="setupDelete" disabled>Supprimer les fichiers</button>
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-setup-close" data-i18n="close">Fermer</button>
       </div>
       <div class="tchat_comfy-settings-title" data-i18n="setupHfTitle">Ou depuis une adresse Hugging Face</div>
@@ -1453,6 +1470,7 @@ function bindEvents() {
   document.getElementById("tchat_comfy-setup-gemma-on").addEventListener("change", updateSetupSizes);
   document.getElementById("tchat_comfy-setup-gemma").addEventListener("change", updateSetupSizes);
   document.getElementById("tchat_comfy-setup-download").addEventListener("click", setupDownloadOffers);
+  document.getElementById("tchat_comfy-setup-delete").addEventListener("click", setupDeleteOffers);
   document.getElementById("tchat_comfy-setup-list").addEventListener("click", setupListHfFiles);
   document.getElementById("tchat_comfy-setup-hf-download").addEventListener("click", setupDownloadHf);
   document.getElementById("tchat_comfy-setup-lang").addEventListener("change", changeSetupLanguage);
@@ -1753,6 +1771,14 @@ async function loadConfig() {
     if (!response.ok) throw new Error(await response.text());
     const data = await response.json();
     state.config = data.config;
+    // Keep a language picked in the First steps screen while its save lands.
+    if (state.languageChoice && state.config.language !== state.languageChoice) {
+      const chosen = state.languageChoice;
+      state.config.language = chosen;
+      void saveConfig({ language: chosen });
+    } else if (state.languageChoice) {
+      state.languageChoice = "";
+    }
     state.models = data.models || [];
     state.loaded = true;
     state.serverUp = !data.error;
@@ -1761,6 +1787,7 @@ async function loadConfig() {
       state.config.model = state.models[0].id;
     }
     applyLanguage();
+    syncDurationToNodes();
     if (state.setup) renderSetup();
     renderModels();
     fillSettings();
@@ -1791,8 +1818,12 @@ async function saveConfig(patch) {
     if (!response.ok) throw new Error(await response.text());
     const data = await response.json();
     state.config = data.config;
+    if (state.languageChoice && state.config.language === state.languageChoice) {
+      state.languageChoice = "";
+    }
     syncH3Checkboxes();
     syncProfileRow();
+    syncDurationToNodes();
     return true;
   } catch (error) {
     toast("error", t("settingsNotSaved", error.message || error));
@@ -2233,6 +2264,8 @@ async function toggleWeb() {
 async function checkFirstRun() {
   if (state.setupChecked) return;
   state.setupChecked = true;
+  // The First steps screen needs the config (language, server) before the panel opens.
+  if (!state.loaded) void loadConfig();
   try {
     const response = await api.fetchApi("/tchat_comfy/setup");
     if (!response.ok) return;
@@ -2328,6 +2361,9 @@ function fillSetupWeights() {
   const bonsai = document.getElementById("tchat_comfy-setup-bonsai");
   const weight = document.getElementById("tchat_comfy-setup-weight");
   const offer = data.bonsai[bonsai.value] || data.bonsai.normal;
+  // Keep the weight the user picked when it still exists in this offer.
+  const previous = weight.value;
+  const ids = offer.weights.map((item) => item.id);
   weight.innerHTML = "";
   for (const item of offer.weights) {
     const star = item.id === data.recommended ? "★ " : "";
@@ -2335,7 +2371,7 @@ function fillSetupWeights() {
     option.value = item.id;
     weight.appendChild(option);
   }
-  weight.value = data.recommended;
+  weight.value = ids.includes(previous) ? previous : data.recommended;
   updateSetupSizes();
 }
 
@@ -2358,6 +2394,7 @@ function updateSetupSizes() {
   gemmaBox.textContent = `${t("setupSize", sizeLabel(gemmaWeight.size + gemmaOffer.mmproj.size))} · ${t("setupRepo", gemmaOffer.repo)}`;
   gemmaBox.classList.toggle("tchat_comfy-hidden", !gemmaOn);
   gemmaFlavor.classList.toggle("tchat_comfy-hidden", !gemmaOn);
+  updateSetupButtons();
 }
 
 function setupSelectedJobs() {
@@ -2368,17 +2405,54 @@ function setupSelectedJobs() {
   const offer = data.bonsai[bonsai.value] || data.bonsai.normal;
   const item = offer.weights.find((entry) => entry.id === weight.value) || offer.weights[0];
   const jobs = [
-    { repo: offer.repo, path: item.file, size: item.size },
-    { repo: offer.repo, path: offer.mmproj.file, size: offer.mmproj.size },
+    { repo: offer.repo, path: item.file, size: item.size, present: item.present === true },
+    {
+      repo: offer.repo,
+      path: offer.mmproj.file,
+      size: offer.mmproj.size,
+      present: offer.mmproj.present === true,
+    },
   ];
   if (document.getElementById("tchat_comfy-setup-gemma-on").checked) {
     const gemmaOffer =
       data.gemma[document.getElementById("tchat_comfy-setup-gemma").value] || data.gemma.normal;
     const gemmaWeight = gemmaOffer.weights[0];
-    jobs.push({ repo: gemmaOffer.repo, path: gemmaWeight.file, size: gemmaWeight.size });
-    jobs.push({ repo: gemmaOffer.repo, path: gemmaOffer.mmproj.file, size: gemmaOffer.mmproj.size });
+    jobs.push({
+      repo: gemmaOffer.repo,
+      path: gemmaWeight.file,
+      size: gemmaWeight.size,
+      present: gemmaWeight.present === true,
+    });
+    jobs.push({
+      repo: gemmaOffer.repo,
+      path: gemmaOffer.mmproj.file,
+      size: gemmaOffer.mmproj.size,
+      present: gemmaOffer.mmproj.present === true,
+    });
   }
   return jobs.filter((job) => job.repo && job.path);
+}
+
+function setupAllPresent(jobs) {
+  return jobs.length > 0 && jobs.every((job) => job.present === true);
+}
+
+function updateSetupButtons() {
+  const download = document.getElementById("tchat_comfy-setup-download");
+  const remove = document.getElementById("tchat_comfy-setup-delete");
+  const hint = document.getElementById("tchat_comfy-setup-installed");
+  if (!download || !remove) return;
+  const busy =
+    Boolean(state.setup?.download?.active) || Boolean(state.setupJob) || Boolean(state.deleting);
+  const jobs = state.setup ? setupSelectedJobs() : [];
+  const installed = setupAllPresent(jobs);
+  download.disabled = busy || installed;
+  remove.disabled = busy || !installed;
+  if (hint) {
+    hint.textContent = installed ? t("setupInstalled") : "";
+    hint.classList.toggle("tchat_comfy-hidden", !installed);
+  }
+  remove.textContent = state.deleting ? t("setupDeleting") : t("setupDelete");
 }
 
 async function startDownload(jobs, token) {
@@ -2415,9 +2489,9 @@ async function startDownload(jobs, token) {
     state.setupJob = "";
     toast("error", t("setupDownloadFailed", error.message || error));
   } finally {
-    // The buttons stay usable: a click during a download queues the files.
-    offerButton.disabled = false;
+    // The offer buttons follow the disk state: a click during a download queues the files.
     hfButton.disabled = false;
+    updateSetupButtons();
   }
 }
 
@@ -2426,10 +2500,51 @@ async function setupDownloadOffers() {
   await startDownload(setupSelectedJobs(), token);
 }
 
+async function setupDeleteOffers() {
+  if (state.deleting) return;
+  const jobs = setupSelectedJobs();
+  if (!jobs.length) {
+    toast("warning", t("setupNoFile"));
+    return;
+  }
+  if (!window.confirm(t("setupDeleteConfirm"))) return;
+  state.deleting = true;
+  updateSetupButtons();
+  try {
+    const response = await api.fetchApi("/tchat_comfy/models/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        files: jobs.map((job) => ({ repo: job.repo, path: job.path, size: job.size })),
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    toast("success", t("setupDeleteDone"));
+  } catch (error) {
+    toast("error", t("setupDeleteFailed", error.message || error));
+  } finally {
+    state.deleting = false;
+    await refreshSetup();
+    // Do not rescan or restart the server here: it was stopped to free the files.
+    await loadConfig();
+    updateSetupButtons();
+  }
+}
+
 async function changeSetupLanguage() {
   const select = document.getElementById("tchat_comfy-setup-lang");
-  if (!state.config || !select) return;
+  if (!select) return;
   const value = select.value === "fr" ? "fr" : "en";
+  state.languageChoice = value;
+  if (!state.config) {
+    // Config not loaded yet: keep the choice and save it right away.
+    state.config = { language: value };
+    applyLanguage();
+    renderSetup();
+    await saveConfig({ language: value });
+    return;
+  }
   state.config.language = value;
   applyLanguage();
   renderSetup();
@@ -2528,10 +2643,9 @@ function startSetupPolling() {
     stopSetupPolling();
     const job = state.setupJob || "models";
     state.setupJob = "";
-    for (const id of ["tchat_comfy-setup-download", "tchat_comfy-setup-hf-download"]) {
-      const button = document.getElementById(id);
-      if (button) button.disabled = false;
-    }
+    const hfButton = document.getElementById("tchat_comfy-setup-hf-download");
+    if (hfButton) hfButton.disabled = false;
+    updateSetupButtons();
     if (job === "llama") {
       if (download.done) toast("success", t("setupDone"));
       await refreshSetup();
@@ -2539,6 +2653,7 @@ function startSetupPolling() {
     }
     if (download.done) {
       toast("success", t("setupDone"));
+      await refreshSetup();
       await loadConfig();
       // Rewrite the presets and start (or restart) the model server.
       await reloadModelPresets();
@@ -3311,11 +3426,17 @@ async function requestTranscription(base64Audio) {
   return (data.text || "").trim();
 }
 
+function nodeDisabled(node) {
+  // LiteGraph mode 2 = muted (never runs), 4 = bypassed (passes inputs through).
+  const mode = Number(node?.mode || 0);
+  return mode === 2 || mode === 4;
+}
+
 function readH3LoaderItems() {
   const nodes = app.graph?._nodes || app.graph?.nodes || [];
   const items = [];
   for (const node of nodes) {
-    if (node?.type !== "MiniMaxH3MediaLoader") continue;
+    if (node?.type !== "MiniMaxH3MediaLoader" || nodeDisabled(node)) continue;
     const widget = node.widgets?.find?.((w) => w.name === "media_state");
     let raw = widget?.value;
     if (typeof raw !== "string" && Array.isArray(node.widgets_values)) {
@@ -3391,6 +3512,8 @@ function loaderSource(graph, node, visited) {
   // until a LoadImage / LoadVideo / LoadAudio node is found.
   if (!node || visited.has(node)) return null;
   visited.add(node);
+  // A muted or bypassed loader produces no output, so its media is not sent.
+  if (nodeDisabled(node)) return null;
   const type = node.type || node.comfyClass;
   if (type === "LoadImage") {
     const file = originWidget(node, "image");
@@ -3431,7 +3554,7 @@ function readTchatInputItems() {
   const groups = { image: [], video: [], video_audio: [], audio: [] };
   for (const node of nodes) {
     const type = node?.type || node?.comfyClass;
-    if (type !== "TchatComfyInput") continue;
+    if (type !== "TchatComfyInput" || nodeDisabled(node)) continue;
     for (const input of node.inputs || []) {
       const match = String(input?.name || "").match(/(?:^|[._])(image|video|video_audio|audio)_(\d+)$/);
       if (!match || input.link == null) continue;
@@ -4742,6 +4865,64 @@ function base64FromArrayBuffer(arrayBuffer) {
   return btoa(binary);
 }
 
+function clampH3Duration(value) {
+  const number = Math.round(Number(value));
+  if (!Number.isFinite(number)) return 6;
+  return Math.max(4, Math.min(15, number));
+}
+
+function tchatInputNodes() {
+  const graph = app.graph;
+  const nodes = graph?._nodes || graph?.nodes || [];
+  return nodes.filter((node) => (node?.type || node?.comfyClass) === "TchatComfyInput");
+}
+
+function durationWidget(node) {
+  return node?.widgets?.find?.((widget) => widget.name === "h3_duration") || null;
+}
+
+function setNodeDuration(node, seconds) {
+  const widget = durationWidget(node);
+  if (!widget) return;
+  const value = clampH3Duration(seconds);
+  if (widget.value === value) return;
+  widget.value = value;
+  if (Array.isArray(node.widgets_values)) {
+    const index = node.widgets?.indexOf(widget) ?? -1;
+    if (index >= 0) node.widgets_values[index] = value;
+  }
+  node.graph?.setDirtyCanvas?.(true, true);
+}
+
+function syncDurationToNodes() {
+  const seconds = clampH3Duration(state.config?.h3_duration);
+  for (const node of tchatInputNodes()) setNodeDuration(node, seconds);
+}
+
+async function saveNodeDuration(value) {
+  const seconds = clampH3Duration(value);
+  if (state.config) state.config.h3_duration = seconds;
+  const input = document.getElementById("tchat_comfy-cfg-h3dur");
+  if (input) input.value = seconds;
+  syncDurationToNodes();
+  await saveConfig({ h3_duration: seconds });
+}
+
+function bindDurationNode(node) {
+  if ((node?.type || node?.comfyClass) !== "TchatComfyInput") return;
+  const widget = durationWidget(node);
+  if (widget && !node.__tchatDurationBound) {
+    node.__tchatDurationBound = true;
+    const original = widget.callback;
+    widget.callback = function (value, ...rest) {
+      const result = typeof original === "function" ? original.call(this, value, ...rest) : undefined;
+      void saveNodeDuration(value);
+      return result;
+    };
+  }
+  if (state.config) setNodeDuration(node, state.config.h3_duration);
+}
+
 app.registerExtension({
   name: "Tchat Comfy.Chat",
   async setup() {
@@ -4759,5 +4940,12 @@ app.registerExtension({
     });
     api.addEventListener("execution_error", () => stopRepeat(t("repeatFailed")));
     api.addEventListener("execution_interrupted", () => stopRepeat(t("repeatStopped")));
+    syncDurationToNodes();
+  },
+  nodeCreated(node) {
+    bindDurationNode(node);
+  },
+  loadedGraphNode(node) {
+    bindDurationNode(node);
   },
 });

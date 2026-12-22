@@ -210,7 +210,7 @@ The **Tchat Comfy Input** node (category **Tchat Comfy**) replaces Fantastic to 
 | `video_audios` | sound of the video with the same number, up to 3 |
 | `audios` | standalone reference sounds, up to 3 |
 
-Inputs are added with the `+` button of each group, like on MiniMax H3 Reference to Video. When the node runs, it keeps the media (12 images maximum per message); the next message sends them to the model. If the inputs come from a **Load Image**, **Load Video** or **Load Audio** node, even through intermediate nodes (resize, `Video Trim`, `Get Video Components`…), the panel also reads the graph files at send time, without waiting for a run: changing the video in **Load Video** is enough for the next message to carry the new video and its sound. With the audio/video model (Gemma 4), sounds go as WAV with the video frames; without it, sounds go through Whisper. The **Use the Tchat Comfy input node** checkbox, below the Fantastic one, turns the sending on (`tchat_input` in `config.json`, off by default). Both checkboxes can stay on together.
+Inputs are added with the `+` button of each group, like on MiniMax H3 Reference to Video. When the node runs, it keeps the media (12 images maximum per message); the next message sends them to the model. If the inputs come from a **Load Image**, **Load Video** or **Load Audio** node, even through intermediate nodes (resize, `Video Trim`, `Get Video Components`…), the panel also reads the graph files at send time, without waiting for a run: changing the video in **Load Video** is enough for the next message to carry the new video and its sound. With the audio/video model (Gemma 4), sounds go as WAV with the video frames; without it, sounds go through Whisper. The **Use the Tchat Comfy input node** checkbox, below the Fantastic one, turns the sending on (`tchat_input` in `config.json`, off by default). Both checkboxes can stay on together. A node in bypass (purple) or mute gives no media: its files are not sent. The **Video duration (s)** field of the node shows and changes the **H3 video duration** option.
 
 ## Images: background and size
 
@@ -292,7 +292,7 @@ The ⚙ button in the panel lets you change:
 | System prompt | Tchat Comfy prompt | up to **128,000 characters** |
 | Temperature | `0.8` | model creativity |
 | Maximum tokens per answer | `8192` | longest answer allowed, from 256 to 32768 |
-| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer |
+| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer; the **Video duration (s)** field of the Tchat Comfy Input node is linked to it |
 | Maximum images per message | `12` | from 1 to 64 |
 | Maximum documents per message | `3` | from 1 to 30; each document stays limited to 20 MB and 60,000 characters |
 | Server context | `65536` (64k) | 64k / 32k / 16k; applied the next time the server starts |
