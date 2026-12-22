@@ -3429,10 +3429,22 @@ async function requestTranscription(base64Audio) {
   return (data.text || "").trim();
 }
 
+function nodeMode(node) {
+  return Number(node?.mode || 0);
+}
+
+// LiteGraph mode 2 = muted (never runs, gives no output).
+function nodeMuted(node) {
+  return nodeMode(node) === 2;
+}
+
+// LiteGraph mode 4 = bypassed (ComfyUI passes its inputs through to its outputs).
+function nodeBypassed(node) {
+  return nodeMode(node) === 4;
+}
+
 function nodeDisabled(node) {
-  // LiteGraph mode 2 = muted (never runs), 4 = bypassed (passes inputs through).
-  const mode = Number(node?.mode || 0);
-  return mode === 2 || mode === 4;
+  return nodeMuted(node) || nodeBypassed(node);
 }
 
 function readH3LoaderItems() {
@@ -3515,24 +3527,31 @@ function loaderSource(graph, node, visited) {
   // until a LoadImage / LoadVideo / LoadAudio node is found.
   if (!node || visited.has(node)) return null;
   visited.add(node);
-  // A muted or bypassed loader produces no output, so its media is not sent.
-  if (nodeDisabled(node)) return null;
+  // A muted node never runs: nothing comes out of it.
+  if (nodeMuted(node)) return null;
   const type = node.type || node.comfyClass;
+  // A bypassed loader produces no output either: its media is not sent.
+  // A bypassed intermediate node is walked through, since ComfyUI passes its input through.
+  const bypassed = nodeBypassed(node);
   if (type === "LoadImage") {
+    if (bypassed) return null;
     const file = originWidget(node, "image");
     return file ? { type: "image", file: String(file), trim: null } : null;
   }
   if (type === "LoadVideo" || type === "VHS_LoadVideo") {
+    if (bypassed) return null;
     const file = originWidget(node, "file") || originWidget(node, "video");
     return file ? { type: "video", file: String(file), trim: null } : null;
   }
   if (type === "LoadAudio" || type === "VHS_LoadAudio") {
+    if (bypassed) return null;
     const file = originWidget(node, "audio") || originWidget(node, "file");
     return file ? { type: "audio", file: String(file), trim: null } : null;
   }
   const linked = (node.inputs || []).filter((input) => input?.link != null);
   const ordered = [...linked.filter(isMediaInput), ...linked.filter((input) => !isMediaInput(input))];
-  const trim = type === "VideoTrim" ? videoTrimFromNode(node) : null;
+  // A bypassed VideoTrim passes the video through without its trim.
+  const trim = type === "VideoTrim" && !bypassed ? videoTrimFromNode(node) : null;
   for (const input of ordered) {
     const link = graphLink(graph, input.link);
     if (!link) continue;
@@ -3557,6 +3576,7 @@ function readTchatInputItems() {
   const groups = { image: [], video: [], video_audio: [], audio: [] };
   for (const node of nodes) {
     const type = node?.type || node?.comfyClass;
+    // A bypassed or muted Tchat Comfy Input node does not run, so it sends no media.
     if (type !== "TchatComfyInput" || nodeDisabled(node)) continue;
     for (const input of node.inputs || []) {
       const match = String(input?.name || "").match(/(?:^|[._])(image|video|video_audio|audio)_(\d+)$/);
