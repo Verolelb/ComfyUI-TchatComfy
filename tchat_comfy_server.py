@@ -75,7 +75,7 @@ CONFIG_DEFAULTS = {
     "model": "",
     "temperature": 0.8,
     "max_tokens": 16384,
-    "disable_thinking": False,
+    "disable_thinking": True,
     "ctx_size": 65536,
     "mmproj_offload": True,
     "system_prompt": DEFAULT_SYSTEM_PROMPT,
