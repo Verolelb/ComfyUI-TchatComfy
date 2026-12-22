@@ -321,7 +321,7 @@ PROFILE_IMAGE_PROMPT = """You are an expert image prompt writer. Turn the user's
 
 Rules:
 - Reply with only the final prompt: one single paragraph in English, no preamble, no title, no bullet list, no quotes, no markdown fences, no questions.
-- Describe only what a single still image can show: main subject (appearance, face, hair, clothing, expression, pose), action and interaction, setting and background details, composition and framing (close-up, wide shot, low angle...), camera and lens look, lighting, color palette, atmosphere, and rendering style (candid photo, cinematic still, illustration, 3D render, watercolor...).
+- Describe only what a single still image can show: main subject (appearance, face, hair, clothing, expression, pose), action and interaction, setting and background details, composition and framing (close-up, wide shot, low angle...), camera and lens look, lighting, color palette, atmosphere, and rendering style (cinematic still, illustration, 3D render, watercolor...).
 - Put the most important elements first, then refine the details. Keep it concrete and visual; do not stack abstract mood words.
 - Never describe sounds, dialogue, motion sequences, multiple shots or a story over time.
 - When an image is attached, treat it as the visual reference: keep its subject, outfit, setting and style, and apply the changes the user asks for. With several attached images, combine the elements the user names.
@@ -362,7 +362,11 @@ Task rules:
 - detailed_description: 350-500 English words for generation tasks (as the guide says), style opening in one or two sentences before [Shot 1], then shots with camera motion, speaker IDs and <d> dialogue exactly in the guide format.
 - Never invent media that is not attached and not described by the user. If the request is vague, choose coherent details. Do not ask questions."""
 
-STYLE_INSTRUCTION = "Manual style requested by the user: {style}. Apply this style clearly and visibly to the result, while keeping the requested format and rules."
+STYLE_INSTRUCTION = (
+    "Style requested by the user: {style}. This style wins over the style of any reference picture "
+    "and over the style examples in the rules below. Apply it clearly and visibly to the result, "
+    "while keeping the requested format and rules."
+)
 _GUIDE_CACHE = {}
 _PROFILE_PROMPT_CACHE = {}
 _BASE_GUIDE_NAME = "VIDEO_PROMPT_WRITING_GUIDE_base_en.md"
@@ -526,8 +530,31 @@ def _system_prompt_for(profile, style, config):
         )
     style = _clean_style(style)
     if style:
-        prompt = prompt + "\n\n" + STYLE_INSTRUCTION.format(style=style)
+        # The style comes first so the model gives it priority over the rules below.
+        prompt = STYLE_INSTRUCTION.format(style=style).strip() + "\n\n" + prompt
     return prompt
+
+
+def _with_style_reminder(messages, style):
+    """Repeat the requested style in the last user message, close to the request."""
+    if not style:
+        return messages
+    reminder = "Style : " + style
+    for index in range(len(messages) - 1, -1, -1):
+        message = messages[index]
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, list):
+            content = list(content) + [{"type": "text", "text": reminder}]
+        elif content:
+            content = str(content) + "\n\n" + reminder
+        else:
+            content = reminder
+        messages = list(messages)
+        messages[index] = dict(message, content=content)
+        break
+    return messages
 
 
 _SYSTEM_PROMPT_LIMIT = 128000
@@ -3343,13 +3370,18 @@ async def tchat_comfy(request):
     try:
         model = await _resolve_model(session, base_url, payload.get("model") or config["model"], config)
         profile = _clean_profile(payload.get("profile") if payload.get("profile") is not None else config.get("profile"))
-        style = payload.get("style")
-        if style is None:
-            style = (config.get("profile_styles") or {}).get(profile, "")
+        style = _clean_style(
+            payload.get("style")
+            if payload.get("style") is not None
+            else (config.get("profile_styles") or {}).get(profile, "")
+        )
         system_prompt = _system_prompt_for(profile, style, config)
         if web_enabled:
             system_prompt = (system_prompt + "\n\n" + WEB_SYSTEM_HINT).strip()
-        conversation = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
+        conversation = (
+            ([{"role": "system", "content": system_prompt}] if system_prompt else [])
+            + _with_style_reminder(messages, style if _profile_prompt(profile) is not None else "")
+        )
 
         response = web.StreamResponse(
             headers={
