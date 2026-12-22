@@ -2205,6 +2205,22 @@ async def tchat_comfy_launch(request):
     return web.json_response({"pid": process.pid, "script": path, "running": False})
 
 
+@routes.post("/tchat_comfy/stop")
+async def tchat_comfy_stop(request):
+    """Stop the model server started by the panel, to free the memory and the port."""
+    pids = []
+    for process in list(_LAUNCHED.values()):
+        try:
+            if process.poll() is None:
+                _stop_process(process)
+                pids.append(process.pid)
+        except Exception:  # noqa: BLE001 - keep stopping the other processes
+            pass
+    if pids:
+        log.info("[Tchat Comfy] serveur de modèles fermé (pid %s)", ", ".join(str(pid) for pid in pids))
+    return web.json_response({"stopped": bool(pids), "pids": pids})
+
+
 def _repo_folder(repo):
     """Subfolder of the models folder that holds one repository's files."""
     name = str(repo or "").strip().strip("/").split("/")[-1]

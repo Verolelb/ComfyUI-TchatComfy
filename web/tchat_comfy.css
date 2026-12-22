@@ -102,6 +102,19 @@
   content: "● ";
 }
 
+.tchat_comfy-btn.tchat_comfy-stop-btn {
+  padding: 6px 10px;
+  border-color: color-mix(in srgb, #d9534f 55%, transparent);
+  background: color-mix(in srgb, #d9534f 14%, transparent);
+  color: #f0807a;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tchat_comfy-btn.tchat_comfy-stop-btn:hover {
+  border-color: #d9534f;
+}
+
 .tchat_comfy-model-row {
   display: flex;
   align-items: center;

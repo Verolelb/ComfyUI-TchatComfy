@@ -221,6 +221,12 @@ const I18N = {
     startServer: "Start Server",
     serverRunning: "Serveur allumé",
     serverRunningTitle: "Le serveur de modèles répond.",
+    stopServer: "Fermer le serveur",
+    stopServerTitle: "Arrêter le serveur de modèles lancé par le panneau.",
+    stoppingServer: "Fermeture du serveur…",
+    serverStopped: "Serveur fermé.",
+    serverStopNothing: "Aucun serveur lancé par le panneau n'est ouvert.",
+    serverStopFailed: "Fermeture impossible : {0}",
     serverNotStartedAlert: "Le serveur de modèles n'est pas démarré. Clique sur Start Server pour le lancer.",
     webEnabledStatus: "Recherche Internet activée",
     webDisabledStatus: "Recherche Internet désactivée",
@@ -580,6 +586,12 @@ const I18N = {
     startServer: "Start Server",
     serverRunning: "Server running",
     serverRunningTitle: "The model server answers.",
+    stopServer: "Stop server",
+    stopServerTitle: "Stop the model server started by the panel.",
+    stoppingServer: "Stopping the server…",
+    serverStopped: "Server stopped.",
+    serverStopNothing: "No server started by the panel is running.",
+    serverStopFailed: "Could not stop: {0}",
     serverNotStartedAlert: "The model server is not started. Click Start Server to start it.",
     webEnabledStatus: "Web search enabled",
     webDisabledStatus: "Web search disabled",
@@ -894,6 +906,7 @@ function buildPanel() {
       <span class="tchat_comfy-title">Tchat Comfy<span>.</span></span>
       <div class="tchat_comfy-header-btns">
         <button type="button" class="tchat_comfy-btn tchat_comfy-start-btn" id="tchat_comfy-start-server" data-i18n-title="startServerTitle" data-i18n="startServer">Start Server</button>
+        <button type="button" class="tchat_comfy-btn tchat_comfy-stop-btn" id="tchat_comfy-stop-server" data-i18n-title="stopServerTitle" data-i18n="stopServer" hidden>Stop server</button>
         <button type="button" class="tchat_comfy-icon-btn tchat_comfy-log-btn" id="tchat_comfy-server-log-btn" data-i18n-title="serverLogTitle">&gt;_</button>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-settings-btn" data-i18n-title="settings">⚙</button>
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-new" data-i18n-title="newChat">＋</button>
@@ -1230,6 +1243,7 @@ function collectElements() {
     profile: byId("tchat_comfy-profile"),
     style: byId("tchat_comfy-style"),
     startServer: byId("tchat_comfy-start-server"),
+    stopServer: byId("tchat_comfy-stop-server"),
     launch: byId("tchat_comfy-cfg-launch"),
     modelsDir: byId("tchat_comfy-cfg-models-dir"),
     scanModels: byId("tchat_comfy-scan-models"),
@@ -1456,6 +1470,7 @@ function bindEvents() {
   const els = state.els;
   els.launcher.addEventListener("click", openPanel);
   els.startServer.addEventListener("click", startServer);
+  els.stopServer.addEventListener("click", stopServer);
   els.scanModels.addEventListener("click", reloadModelPresets);
   document.getElementById("tchat_comfy-close").addEventListener("click", closePanel);
   document.getElementById("tchat_comfy-settings-btn").addEventListener("click", openSettings);
@@ -2819,11 +2834,40 @@ async function unloadModel(options = {}) {
 
 function updateServerButton() {
   const button = state.els?.startServer;
-  if (!button) return;
-  const up = state.serverUp === true;
-  button.classList.toggle("tchat_comfy-server-on", up);
-  button.textContent = up ? t("serverRunning") : t("startServer");
-  button.title = up ? t("serverRunningTitle") : t("startServerTitle");
+  if (button) {
+    const up = state.serverUp === true;
+    button.classList.toggle("tchat_comfy-server-on", up);
+    button.textContent = up ? t("serverRunning") : t("startServer");
+    button.title = up ? t("serverRunningTitle") : t("startServerTitle");
+  }
+  // The stop button only shows when the server answers.
+  const stop = state.els?.stopServer;
+  if (stop) stop.hidden = state.serverUp !== true;
+}
+
+async function stopServer() {
+  const button = state.els?.stopServer;
+  if (button) button.disabled = true;
+  setStatus(t("stoppingServer"));
+  try {
+    const response = await api.fetchApi("/tchat_comfy/stop", { method: "POST" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    if (data.stopped) {
+      setStatus(t("serverStopped"));
+    } else {
+      setStatus(t("serverStopNothing"));
+      toast("warning", t("serverStopNothing"));
+    }
+  } catch (error) {
+    const message = t("serverStopFailed", error?.message || error);
+    setStatus(message);
+    toast("error", message);
+  } finally {
+    if (button) button.disabled = false;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await refreshModels();
+  }
 }
 
 async function startServer() {
