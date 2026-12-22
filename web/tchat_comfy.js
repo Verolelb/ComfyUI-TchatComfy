@@ -3727,6 +3727,7 @@ async function attachH3Media() {
     state.attachments.push(url);
   }
   await processH3Attachments(start);
+  setStatus("");
   state.h3Layout = {
     start,
     pictures: layout.pictures || images.length,
@@ -3750,7 +3751,7 @@ async function attachH3Media() {
       toast("error", t("transcribeFailedToast", error.message || error));
     }
   }
-  if (audios.length) setStatus("");
+  setStatus("");
   renderAttachments();
 }
 
@@ -3858,6 +3859,7 @@ async function sendMessage() {
 
   // The picture may have been added before the box was ticked: cut it out now.
   await stripPendingBackgrounds();
+  setStatus("");
 
   const profile = activeProfile();
   const style = activeStyle();
