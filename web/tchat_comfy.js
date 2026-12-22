@@ -5124,13 +5124,25 @@ function resolveNodeOutput(graph, nodeId, slot, depth, seen, instance) {
   const node = graphNodeById(graph, nodeId);
   if (!node || seen.has(node)) return null;
   seen.add(node);
-  if (node.subgraph) {
-    const def = node.subgraph;
+  // Subgraph instance: node.subgraph, or the definition stored in the graph by its type id.
+  const subgraphs = [
+    ...(graph?.definitions?.subgraphs || []),
+    ...(app?.graph?.definitions?.subgraphs || []),
+  ];
+  const def =
+    node.subgraph ||
+    subgraphs.find((item) => item && String(item.id) === String(node.type || "")) ||
+    null;
+  if (def) {
     const target = graphLinkList(def).find(
       (link) => String(link.target_id) === "-20" && Number(link.target_slot) === Number(slot)
     );
-    if (!target) return null;
-    return resolveNodeOutput(def, target.origin_id, target.origin_slot, depth + 1, seen, node);
+    if (target) {
+      // The instance needs its definition to read a promoted input widget inside the subgraph.
+      const instance = node.subgraph ? node : Object.assign(Object.create(node), { subgraph: def });
+      const value = resolveNodeOutput(def, target.origin_id, target.origin_slot, depth + 1, seen, instance);
+      if (Number.isFinite(value)) return value;
+    }
   }
   const type = String(node.type || node.comfyClass || "");
   if (/mathexpression/i.test(type)) return mathExpressionValue(node, graph, depth, seen, instance);

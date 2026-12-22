@@ -520,6 +520,39 @@ def _profile_prompt(profile):
     return _PROFILE_PROMPT_CACHE[profile]
 
 
+def _with_duration_reminder(messages, profile, duration):
+    """Repeat the target duration in the last user message for the keyframe profiles."""
+    if profile not in ("video_fl2va", "video_l2va"):
+        return messages
+    seconds = int(_clean_duration(duration))
+    mark = "%d.00-second mark" % seconds
+    if profile == "video_fl2va":
+        reminder = (
+            "Durée cible : %d secondes. Dans la première ligne (alignement), "
+            "Picture 2 est au %s." % (seconds, mark)
+        )
+    else:
+        reminder = (
+            "Durée cible : %d secondes. Dans la première ligne (alignement), "
+            "<Picture 1> est au %s." % (seconds, mark)
+        )
+    for index in range(len(messages) - 1, -1, -1):
+        message = messages[index]
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, list):
+            content = list(content) + [{"type": "text", "text": reminder}]
+        elif content:
+            content = str(content) + "\n\n" + reminder
+        else:
+            content = reminder
+        messages = list(messages)
+        messages[index] = dict(message, content=content)
+        break
+    return messages
+
+
 def _system_prompt_for(profile, style, config):
     prompt = _profile_prompt(profile)
     if prompt is None:
@@ -3378,9 +3411,14 @@ async def tchat_comfy(request):
         system_prompt = _system_prompt_for(profile, style, config)
         if web_enabled:
             system_prompt = (system_prompt + "\n\n" + WEB_SYSTEM_HINT).strip()
+        duration = _clean_duration(config.get("h3_duration"))
         conversation = (
             ([{"role": "system", "content": system_prompt}] if system_prompt else [])
-            + _with_style_reminder(messages, style if _profile_prompt(profile) is not None else "")
+            + _with_duration_reminder(
+                _with_style_reminder(messages, style if _profile_prompt(profile) is not None else ""),
+                profile,
+                duration,
+            )
         )
 
         response = web.StreamResponse(
@@ -3409,9 +3447,7 @@ async def tchat_comfy(request):
             if usage["rounds"]:
                 await _write_event(response, {"tchat_comfy_event": "usage", "usage": dict(usage, total_tokens=usage["prompt_tokens"] + usage["completion_tokens"])})
             if profile in VIDEO_PROFILES:
-                warnings = _check_h3_output(
-                    "".join(collected), profile, _clean_duration(config.get("h3_duration"))
-                )
+                warnings = _check_h3_output("".join(collected), profile, duration)
                 if warnings:
                     await _write_event(
                         response,
