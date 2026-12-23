@@ -325,6 +325,7 @@ The ⚙ button in the panel lets you change:
 | Run the workflow automatically after the answer | on | queues the Run after streaming |
 | Automatic sending of the audio transcription after the microphone | on | sends the dictated text without a click |
 | Stop recording after 2 s of silence | off | stops the microphone on its own |
+| Open the microphone automatically when the workflow ends | off | opens the microphone as soon as the workflow finishes (combine with the silence stop and auto send to chain turns) |
 | Silence threshold | `-45 dB` | from `-70 dB` to `-15 dB` |
 | Unload the model automatically after each answer | on | frees GPU memory |
 | Internet access (web search + URL opening) | off | server-side web tools |

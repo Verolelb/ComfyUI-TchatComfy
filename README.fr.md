@@ -323,6 +323,7 @@ Le bouton ⚙ du panneau permet de modifier :
 | Lancer automatiquement le workflow après la réponse | activé | enchaîne le Run après le streaming |
 | Envoi automatique de la transcription après le micro | activé | envoie le texte dicté sans clic |
 | Arrêter l'enregistrement après 2 s de silence | désactivé | coupe le micro tout seul |
+| Ouvrir le micro automatiquement à la fin du workflow | désactivé | ouvre le micro dès que le workflow se termine (à garder avec l'arrêt sur silence et l'envoi automatique pour enchaîner les tours) |
 | Seuil de silence | `-45 dB` | de `-70 dB` à `-15 dB` |
 | Décharger automatiquement le modèle après chaque réponse | activé | libère la mémoire GPU |
 | Accès Internet (recherche web + ouverture d'URL) | désactivé | outils web côté serveur |

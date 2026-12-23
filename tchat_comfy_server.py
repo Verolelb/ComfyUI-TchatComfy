@@ -101,6 +101,7 @@ CONFIG_DEFAULTS = {
     "auto_run": True,
     "auto_send_audio": True,
     "auto_stop_silence": False,
+    "auto_mic_after_run": False,
     "silence_threshold_db": -45,
     "auto_unload": True,
     "web_enabled": False,
@@ -193,6 +194,7 @@ def load_config():
     config["transcribe_audio"] = config.get("transcribe_audio") is True
     config["mic_browser"] = config.get("mic_browser") is True
     config["transcribe_auto_unload"] = config.get("transcribe_auto_unload") is True
+    config["auto_mic_after_run"] = config.get("auto_mic_after_run") is True
     config["profile"] = _clean_profile(config.get("profile"))
     config["profile_styles"] = _clean_styles(config.get("profile_styles"))
     config["h3_duration"] = _clean_duration(config.get("h3_duration"))

@@ -185,6 +185,7 @@ const I18N = {
     autoRun: "Lancer automatiquement le workflow après la réponse",
     autoAudio: "Envoyer automatiquement la transcription après le micro",
     autoStopSilence: "Arrêter l'enregistrement après 2 s de silence",
+    autoMicAfterRun: "Ouvrir le micro automatiquement à la fin du workflow",
     silenceThreshold: "Seuil de silence",
     silenceThresholdHint:
       "Le niveau mesuré doit rester sous ce seuil pendant 2 s pour arrêter l'enregistrement. À baisser si le silence n'est jamais détecté, à monter si le bruit de fond coupe trop tôt.",
@@ -579,6 +580,7 @@ const I18N = {
     autoRun: "Run the workflow automatically after the answer",
     autoAudio: "Send the transcription automatically after the microphone",
     autoStopSilence: "Stop recording after 2 s of silence",
+    autoMicAfterRun: "Open the microphone automatically when the workflow ends",
     silenceThreshold: "Silence threshold",
     silenceThresholdHint:
       "The measured level must stay below this threshold for 2 s to stop the recording. Lower it if silence is never detected, raise it if background noise stops it too soon.",
@@ -1206,6 +1208,10 @@ function buildPanel() {
         <span data-i18n="silenceThreshold">Seuil de silence</span>
         <input id="tchat_comfy-cfg-silence" type="range" min="-70" max="-15" step="1" data-i18n-title="silenceThresholdHint">
         <span class="tchat_comfy-cfg-hint" id="tchat_comfy-cfg-silence-value"></span>
+      </label>
+      <label class="tchat_comfy-check">
+        <input id="tchat_comfy-cfg-automic" type="checkbox">
+        <span data-i18n="autoMicAfterRun">Ouvrir le micro automatiquement à la fin du workflow</span>
       </label>
       <label class="tchat_comfy-check">
         <input id="tchat_comfy-cfg-web" type="checkbox">
@@ -2169,6 +2175,7 @@ function fillSettings() {
   document.getElementById("tchat_comfy-cfg-autorun").checked = state.config.auto_run !== false;
   document.getElementById("tchat_comfy-cfg-autoaudio").checked = state.config.auto_send_audio !== false;
   document.getElementById("tchat_comfy-cfg-autostop").checked = state.config.auto_stop_silence === true;
+  document.getElementById("tchat_comfy-cfg-automic").checked = state.config.auto_mic_after_run === true;
   document.getElementById("tchat_comfy-cfg-silence").value = silenceThresholdDb();
   syncSilenceThresholdLabel();
   document.getElementById("tchat_comfy-cfg-autounload").checked = state.config.auto_unload === true;
@@ -2433,6 +2440,7 @@ async function saveSettings() {
     auto_run: document.getElementById("tchat_comfy-cfg-autorun").checked,
     auto_send_audio: document.getElementById("tchat_comfy-cfg-autoaudio").checked,
     auto_stop_silence: document.getElementById("tchat_comfy-cfg-autostop").checked,
+    auto_mic_after_run: document.getElementById("tchat_comfy-cfg-automic").checked,
     silence_threshold_db: Number(document.getElementById("tchat_comfy-cfg-silence").value),
     auto_unload: document.getElementById("tchat_comfy-cfg-autounload").checked,
     web_enabled: document.getElementById("tchat_comfy-cfg-web").checked,
@@ -5569,6 +5577,9 @@ app.registerExtension({
         return;
       }
       void maybeAutoRepeat();
+      if (state.config?.auto_mic_after_run === true && !state.recording && !state.busy) {
+        void toggleRecording();
+      }
     });
     api.addEventListener("execution_error", () => {
       if (!state.repeat?.busy) setStatus(t("promptFailed"));
