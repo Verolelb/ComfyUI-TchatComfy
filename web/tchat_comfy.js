@@ -234,6 +234,10 @@ const I18N = {
     browserSpeechLanguage: "Langue non prise en charge par la reconnaissance du navigateur.",
     browserSpeechError: "Reconnaissance du navigateur impossible : {0}",
     browserSpeechUnsupported: "Ce navigateur ne propose pas la reconnaissance vocale : l'enregistrement normal est utilisé.",
+    autoUnloadTranscribe: "Décharger automatiquement le modèle de transcription audio après chaque transcription",
+    autoUnloadTranscribeShort: "Auto 🎙",
+    transcribeUnloadOk: "Modèle de transcription déchargé ({0}).",
+    transcribeUnloadFailed: "Déchargement du modèle de transcription impossible : {0}",
     sttFr: "Français",
     sttEn: "Anglais",
     sttAuto: "Détection automatique",
@@ -624,6 +628,10 @@ const I18N = {
     browserSpeechLanguage: "Language not supported by the browser recognition.",
     browserSpeechError: "Browser recognition failed: {0}",
     browserSpeechUnsupported: "This browser does not offer speech recognition: the normal recording is used.",
+    autoUnloadTranscribe: "Unload the audio transcription model automatically after each transcription",
+    autoUnloadTranscribeShort: "Auto 🎙",
+    transcribeUnloadOk: "Transcription model unloaded ({0}).",
+    transcribeUnloadFailed: "Could not unload the transcription model: {0}",
     sttFr: "French",
     sttEn: "English",
     sttAuto: "Auto-detect",
@@ -984,6 +992,10 @@ function buildPanel() {
         <input type="checkbox" id="tchat_comfy-autounload-top">
         <span data-i18n="autoUnloadShort">Auto</span>
       </label>
+      <label class="tchat_comfy-autounload-toggle" data-i18n-title="autoUnloadTranscribe">
+        <input type="checkbox" id="tchat_comfy-autounload-stt-top">
+        <span data-i18n="autoUnloadTranscribeShort">Auto 🎙</span>
+      </label>
     </div>
     <div class="tchat_comfy-profile-label" data-i18n="chooseProfile">Choisissez votre profil</div>
     <div class="tchat_comfy-model-row tchat_comfy-profile-row">
@@ -1236,6 +1248,10 @@ function buildPanel() {
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-mic-browser-info" data-i18n="micBrowserInfoBtn">Limites et indications</button>
       </div>
+      <label class="tchat_comfy-check">
+        <input id="tchat_comfy-cfg-autounload-stt" type="checkbox">
+        <span data-i18n="autoUnloadTranscribe">Décharger automatiquement le modèle de transcription audio après chaque transcription</span>
+      </label>
       <div class="tchat_comfy-settings-actions tchat_comfy-settings-footer">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-cfg-save" data-i18n="save">Enregistrer</button>
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-close" data-i18n="close">Fermer</button>
@@ -1678,6 +1694,13 @@ function bindEvents() {
     syncH3Checkboxes();
     if (state.config) void saveConfig({ auto_unload: enabled });
   });
+  const topAutoUnloadStt = document.getElementById("tchat_comfy-autounload-stt-top");
+  topAutoUnloadStt?.addEventListener("change", () => {
+    const enabled = topAutoUnloadStt.checked;
+    if (state.config) state.config.transcribe_auto_unload = enabled;
+    syncH3Checkboxes();
+    if (state.config) void saveConfig({ transcribe_auto_unload: enabled });
+  });
   document.getElementById("tchat_comfy-cfg-whisper")?.addEventListener("change", renderWhisperInfo);
   document.getElementById("tchat_comfy-cfg-whisper-open")?.addEventListener("click", () => {
     void openWhisperFolder();
@@ -2078,6 +2101,11 @@ function syncH3Checkboxes() {
   if (unloadCfg) unloadCfg.checked = autoUnloadEnabled;
   const unloadTop = document.getElementById("tchat_comfy-autounload-top");
   if (unloadTop) unloadTop.checked = autoUnloadEnabled;
+  const transcribeAutoUnload = state.config?.transcribe_auto_unload === true;
+  const unloadSttCfg = document.getElementById("tchat_comfy-cfg-autounload-stt");
+  if (unloadSttCfg) unloadSttCfg.checked = transcribeAutoUnload;
+  const unloadSttTop = document.getElementById("tchat_comfy-autounload-stt-top");
+  if (unloadSttTop) unloadSttTop.checked = transcribeAutoUnload;
 }
 
 function renderOmniOptions() {
@@ -2384,6 +2412,7 @@ async function saveSettings() {
   }
   const previousCtx = Number(state.config.ctx_size);
   const previousMmproj = state.config.mmproj_offload !== false;
+  const previousTranscribe = state.config.transcribe_model;
   const patch = {
     language: document.getElementById("tchat_comfy-cfg-ui-lang").value,
     base_url: document.getElementById("tchat_comfy-cfg-url").value.trim(),
@@ -2409,6 +2438,7 @@ async function saveSettings() {
     transcribe_model: document.getElementById("tchat_comfy-cfg-whisper").value,
     transcribe_language: document.getElementById("tchat_comfy-cfg-language").value,
     mic_browser: document.getElementById("tchat_comfy-cfg-mic-browser").checked,
+    transcribe_auto_unload: document.getElementById("tchat_comfy-cfg-autounload-stt").checked,
   };
   if (await saveConfig(patch)) {
     state.els.settings.classList.add("tchat_comfy-hidden");
@@ -2422,6 +2452,7 @@ async function saveSettings() {
     } else {
       toast("success", t("settingsSaved"));
     }
+    if (patch.transcribe_model !== previousTranscribe) void unloadTranscribeModel(patch.transcribe_model);
     if (Number(patch.ctx_size) !== previousCtx) toast("warning", t("ctxRestartNeeded"));
     else if (patch.mmproj_offload !== previousMmproj) toast("warning", t("mmprojRestartNeeded"));
   }
@@ -3647,6 +3678,23 @@ async function requestTranscription(base64Audio) {
   }
   if (!response.ok) throw new Error(data.error || response.statusText);
   return (data.text || "").trim();
+}
+
+async function unloadTranscribeModel(keep = "") {
+  try {
+    const response = await api.fetchApi("/tchat_comfy/transcribe_unload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keep }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    if (Array.isArray(data.unloaded) && data.unloaded.length) {
+      toast("success", t("transcribeUnloadOk", data.unloaded.join(", ")));
+    }
+  } catch (error) {
+    toast("warning", t("transcribeUnloadFailed", error.message || error));
+  }
 }
 
 function nodeMode(node) {

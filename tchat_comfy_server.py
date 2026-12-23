@@ -1,6 +1,7 @@
 import asyncio
 import atexit
 import base64
+import gc
 import html
 import io
 import ipaddress
@@ -109,6 +110,7 @@ CONFIG_DEFAULTS = {
     "omni_audio": False,
     "transcribe_audio": False,
     "mic_browser": False,
+    "transcribe_auto_unload": False,
     "language": "en",
 }
 
@@ -189,6 +191,7 @@ def load_config():
     config["omni_audio"] = config.get("omni_audio") is True
     config["transcribe_audio"] = config.get("transcribe_audio") is True
     config["mic_browser"] = config.get("mic_browser") is True
+    config["transcribe_auto_unload"] = config.get("transcribe_auto_unload") is True
     config["profile"] = _clean_profile(config.get("profile"))
     config["profile_styles"] = _clean_styles(config.get("profile_styles"))
     config["h3_duration"] = _clean_duration(config.get("h3_duration"))
@@ -3661,6 +3664,35 @@ def _transcribe_parakeet(audio):
     return str((result or {}).get("text") or "").strip()
 
 
+def _unload_transcribe_models(keep=""):
+    """Free the cached transcription models (Whisper, Parakeet), except the kept one."""
+    unloaded = []
+    with _WHISPER_LOCK:
+        for size in list(_WHISPER_MODELS):
+            if size == keep:
+                continue
+            _WHISPER_MODELS.pop(size, None)
+            unloaded.append(size)
+        if keep != "parakeet" and _PARAKEET_PIPELINES:
+            _PARAKEET_PIPELINES.clear()
+            unloaded.append("parakeet")
+    gc.collect()
+    return unloaded
+
+
+@routes.post("/tchat_comfy/transcribe_unload")
+async def tchat_comfy_transcribe_unload(request):
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001 - an empty body unloads every model
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    keep = str(payload.get("keep") or "")
+    unloaded = await asyncio.to_thread(_unload_transcribe_models, keep)
+    return web.json_response({"unloaded": unloaded})
+
+
 def _transcribe_blocking(audio, size, language):
     if size == "parakeet":
         return _transcribe_parakeet(audio)
@@ -3705,6 +3737,9 @@ async def tchat_comfy_transcribe(request):
         return web.json_response({"error": _ui_text(key, config)}, status=501)
     except Exception as exc:  # noqa: BLE001 - download/model errors must reach the panel
         return web.json_response({"error": _ui_text("transcribe_failed", config, error=str(exc))}, status=500)
+    finally:
+        if config.get("transcribe_auto_unload") is True:
+            await asyncio.to_thread(_unload_transcribe_models, "")
     return web.json_response({"text": text})
 
 
