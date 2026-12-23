@@ -125,6 +125,8 @@ def _nearest_ctx(value):
 
 _WHISPER_MODELS = {}
 _WHISPER_LOCK = threading.Lock()
+_PARAKEET_MODEL = "nvidia/parakeet-tdt-0.6b-v3"
+_PARAKEET_PIPELINES = {}
 
 
 def _upgrade_legacy_script(value):
@@ -794,6 +796,7 @@ _UI_TEXT = {
             "décoche « Fantastic Loader en entrée » : l'audio passera par Whisper en texte."
         ),
         "whisper_missing": "faster-whisper n'est pas installé dans le Python de ComfyUI.",
+        "parakeet_missing": "transformers n'est pas installé dans le Python de ComfyUI.",
         "transcribe_failed": "Transcription impossible : {error}",
         "document_invalid": "Document invalide.",
         "document_empty": "Document vide.",
@@ -864,6 +867,7 @@ _UI_TEXT = {
             "'Fantastic Loader input': the audio goes through Whisper as text."
         ),
         "whisper_missing": "faster-whisper is not installed in ComfyUI's Python.",
+        "parakeet_missing": "transformers is not installed in ComfyUI's Python.",
         "transcribe_failed": "Transcription failed: {error}",
         "document_invalid": "Invalid document.",
         "document_empty": "Empty document.",
@@ -3558,12 +3562,20 @@ def _whisper_models_status():
     except Exception:  # noqa: BLE001 - shown as missing in the panel
         installed = False
         version = ""
+    try:
+        import transformers
+
+        transformers_version = str(getattr(transformers, "__version__", "") or "")
+    except Exception:  # noqa: BLE001 - shown as missing in the panel
+        transformers_version = ""
     repos = {
-        "tiny": "Systran/faster-whisper-tiny",
-        "base": "Systran/faster-whisper-base",
-        "small": "Systran/faster-whisper-small",
-        "medium": "Systran/faster-whisper-medium",
-        "large-v3": "Systran/faster-whisper-large-v3",
+        "tiny": ("Systran/faster-whisper-tiny", "model.bin"),
+        "base": ("Systran/faster-whisper-base", "model.bin"),
+        "small": ("Systran/faster-whisper-small", "model.bin"),
+        "medium": ("Systran/faster-whisper-medium", "model.bin"),
+        "large-v3": ("Systran/faster-whisper-large-v3", "model.bin"),
+        "large-v3-turbo": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", "model.bin"),
+        "parakeet": (_PARAKEET_MODEL, "model.safetensors"),
     }
     try:
         from huggingface_hub import constants
@@ -3572,7 +3584,7 @@ def _whisper_models_status():
     except Exception:  # noqa: BLE001
         cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub")
     models = {}
-    for size, repo in repos.items():
+    for size, (repo, marker) in repos.items():
         folder = os.path.join(cache_dir, "models--" + repo.replace("/", "--"))
         path = ""
         snapshots = os.path.join(folder, "snapshots")
@@ -3583,7 +3595,7 @@ def _whisper_models_status():
                 names = []
             for name in names:
                 candidate = os.path.join(snapshots, name)
-                if os.path.isfile(os.path.join(candidate, "model.bin")):
+                if os.path.isfile(os.path.join(candidate, marker)):
                     path = candidate
                     break
         size_mb = 0.0
@@ -3603,7 +3615,13 @@ def _whisper_models_status():
             "folder": folder if os.path.isdir(folder) else "",
             "size_mb": size_mb,
         }
-    return {"installed": installed, "version": version, "cache_dir": cache_dir, "models": models}
+    return {
+        "installed": installed,
+        "version": version,
+        "transformers_version": transformers_version,
+        "cache_dir": cache_dir,
+        "models": models,
+    }
 
 
 @routes.get("/tchat_comfy/whisper_info")
@@ -3622,7 +3640,28 @@ def _get_whisper_model(size):
         return model
 
 
+def _get_parakeet_pipeline():
+    with _WHISPER_LOCK:
+        pipe = _PARAKEET_PIPELINES.get("pipe")
+        if pipe is None:
+            from transformers import pipeline
+
+            pipe = pipeline("automatic-speech-recognition", model=_PARAKEET_MODEL, device="cpu")
+            _PARAKEET_PIPELINES["pipe"] = pipe
+        return pipe
+
+
+def _transcribe_parakeet(audio):
+    pipe = _get_parakeet_pipeline()
+    result = pipe({"array": audio.astype(np.float32), "sampling_rate": 16000})
+    if isinstance(result, list):
+        result = result[0] if result else {}
+    return str((result or {}).get("text") or "").strip()
+
+
 def _transcribe_blocking(audio, size, language):
+    if size == "parakeet":
+        return _transcribe_parakeet(audio)
     model = _get_whisper_model(size)
     segments, _info = model.transcribe(
         audio,
@@ -3660,9 +3699,8 @@ async def tchat_comfy_transcribe(request):
     try:
         text = await loop.run_in_executor(None, _transcribe_blocking, audio, size, language)
     except ImportError:
-        return web.json_response(
-            {"error": _ui_text("whisper_missing", config)}, status=501
-        )
+        key = "parakeet_missing" if size == "parakeet" else "whisper_missing"
+        return web.json_response({"error": _ui_text(key, config)}, status=501)
     except Exception as exc:  # noqa: BLE001 - download/model errors must reach the panel
         return web.json_response({"error": _ui_text("transcribe_failed", config, error=str(exc))}, status=500)
     return web.json_response({"text": text})

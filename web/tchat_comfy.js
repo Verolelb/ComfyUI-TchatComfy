@@ -207,11 +207,15 @@ const I18N = {
     whisperModelPresent: "modèle {0} présent sur le disque ({1} Mo)",
     whisperModelAbsent: "modèle {0} à télécharger au premier usage",
     whisperFolder: "dossier : {0}",
-    whisperTiny: "tiny (rapide, ~75 Mo)",
-    whisperBase: "base (~145 Mo)",
-    whisperSmall: "small (recommandé, ~480 Mo)",
-    whisperMedium: "medium (~1,5 Go)",
-    whisperLarge: "large-v3 (~3 Go)",
+    whisperTiny: "Whisper tiny (rapide, ~75 Mo)",
+    whisperBase: "Whisper base (~145 Mo)",
+    whisperSmall: "Whisper small (recommandé, ~480 Mo)",
+    whisperMedium: "Whisper medium (~1,5 Go)",
+    whisperLarge: "Whisper large-v3 (~3 Go)",
+    whisperLargeTurbo: "Whisper large-v3-turbo (rapide, ~1,6 Go)",
+    whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~2,5 Go)",
+    parakeetLibOk: "transformers {0}",
+    parakeetLibMissing: "transformers non installé dans le Python de ComfyUI",
     sttFr: "Français",
     sttEn: "Anglais",
     sttAuto: "Détection automatique",
@@ -575,11 +579,15 @@ const I18N = {
     whisperModelPresent: "model {0} on disk ({1} MB)",
     whisperModelAbsent: "model {0} downloaded on first use",
     whisperFolder: "folder: {0}",
-    whisperTiny: "tiny (fast, ~75 MB)",
-    whisperBase: "base (~145 MB)",
-    whisperSmall: "small (recommended, ~480 MB)",
-    whisperMedium: "medium (~1.5 GB)",
-    whisperLarge: "large-v3 (~3 GB)",
+    whisperTiny: "Whisper tiny (fast, ~75 MB)",
+    whisperBase: "Whisper base (~145 MB)",
+    whisperSmall: "Whisper small (recommended, ~480 MB)",
+    whisperMedium: "Whisper medium (~1.5 GB)",
+    whisperLarge: "Whisper large-v3 (~3 GB)",
+    whisperLargeTurbo: "Whisper large-v3-turbo (fast, ~1.6 GB)",
+    whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~2.5 GB)",
+    parakeetLibOk: "transformers {0}",
+    parakeetLibMissing: "transformers is not installed in ComfyUI's Python",
     sttFr: "French",
     sttEn: "English",
     sttAuto: "Auto-detect",
@@ -753,13 +761,24 @@ const I18N = {
   },
 };
 
-const WHISPER_SIZES = ["tiny", "base", "small", "medium", "large-v3"];
+const WHISPER_SIZES = ["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo", "parakeet"];
 const WHISPER_KEYS = {
   tiny: "whisperTiny",
   base: "whisperBase",
   small: "whisperSmall",
   medium: "whisperMedium",
   "large-v3": "whisperLarge",
+  "large-v3-turbo": "whisperLargeTurbo",
+  parakeet: "whisperParakeet",
+};
+const WHISPER_NAMES = {
+  tiny: "Whisper tiny",
+  base: "Whisper base",
+  small: "Whisper small",
+  medium: "Whisper medium",
+  "large-v3": "Whisper large-v3",
+  "large-v3-turbo": "Whisper large-v3-turbo",
+  parakeet: "NVIDIA Parakeet TDT 0.6B v3",
 };
 const STT_LANGUAGES = [
   ["fr", "sttFr"],
@@ -1405,11 +1424,19 @@ function renderWhisperInfo() {
   const model = info.models?.[size] || {};
   const folder = whisperFolderFor(info, size);
   const locale = language() === "en" ? "en-GB" : "fr-FR";
+  const name = WHISPER_NAMES[size] || size;
+  const isParakeet = size === "parakeet";
   const parts = [
-    info.installed ? t("whisperLibOk", info.version || "?") : t("whisperLibMissing"),
+    isParakeet
+      ? info.transformers_version
+        ? t("parakeetLibOk", info.transformers_version)
+        : t("parakeetLibMissing")
+      : info.installed
+        ? t("whisperLibOk", info.version || "?")
+        : t("whisperLibMissing"),
     model.present
-      ? t("whisperModelPresent", size, Math.round(Number(model.size_mb) || 0).toLocaleString(locale))
-      : t("whisperModelAbsent", size),
+      ? t("whisperModelPresent", name, Math.round(Number(model.size_mb) || 0).toLocaleString(locale))
+      : t("whisperModelAbsent", name),
   ];
   if (folder) parts.push(t("whisperFolder", folder));
   box.textContent = parts.join(" · ");
