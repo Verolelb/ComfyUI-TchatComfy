@@ -264,6 +264,7 @@ const I18N = {
     languageStatus: "Langue de l'interface : français",
     recordingStatus: "Enregistrement… clique sur 🎙 pour arrêter",
     transcribingStatus: "Transcription en cours…",
+    transcribeLoading: "Chargement du modèle de transcription…",
     nothingTranscribed: "Rien n'a été transcrit.",
     transcriptionAdded: "Transcription ajoutée",
     transcriptionFailed: "Transcription impossible",
@@ -659,6 +660,7 @@ const I18N = {
     languageStatus: "Interface language: English",
     recordingStatus: "Recording… click 🎙 to stop",
     transcribingStatus: "Transcribing…",
+    transcribeLoading: "Loading the transcription model…",
     nothingTranscribed: "Nothing was transcribed.",
     transcriptionAdded: "Transcription added",
     transcriptionFailed: "Transcription failed",
@@ -885,6 +887,7 @@ const state = {
   repeat: null,
   prompts: {},
   recording: false,
+  recStarting: false,
   recorder: null,
   recognition: null,
   recFinalText: "",
@@ -3691,6 +3694,15 @@ async function requestTranscription(base64Audio) {
   return (data.text || "").trim();
 }
 
+async function preloadTranscribeModel() {
+  const response = await api.fetchApi("/tchat_comfy/transcribe_load", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: state.config?.transcribe_model }),
+  });
+  if (!response.ok) throw new Error(response.statusText);
+}
+
 async function unloadTranscribeModel(keep = "") {
   try {
     const response = await api.fetchApi("/tchat_comfy/transcribe_unload", {
@@ -5153,14 +5165,27 @@ async function toggleRecording() {
     if (startBrowserSpeech()) return;
     if (!browserSpeechCtor()) toast("warning", t("browserSpeechUnsupported"));
   }
+  if (state.recStarting) return;
+  state.recStarting = true;
   try {
     state.recStream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
     });
   } catch (error) {
+    state.recStarting = false;
     toast("error", t("micUnavailable", error.message || error));
     return;
   }
+  // Load the transcription model before recording, so the first words are not lost.
+  setStatus(t("transcribeLoading"));
+  try {
+    await preloadTranscribeModel();
+  } catch {
+    /* the transcription call shows the real error */
+  } finally {
+    state.recStarting = false;
+  }
+  if (!state.recStream) return;
 
   const recorder = new MediaRecorder(state.recStream);
   state.recorder = recorder;

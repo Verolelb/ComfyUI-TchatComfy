@@ -3708,6 +3708,34 @@ async def tchat_comfy_transcribe_unload(request):
     return web.json_response({"unloaded": unloaded})
 
 
+def _load_transcribe_blocking(size):
+    if size == "parakeet":
+        _get_parakeet_recognizer()
+    else:
+        _get_whisper_model(size)
+
+
+@routes.post("/tchat_comfy/transcribe_load")
+async def tchat_comfy_transcribe_load(request):
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001 - an empty body loads the configured model
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    config = load_config()
+    size = str(payload.get("model") or config["transcribe_model"])
+    loop = asyncio.get_running_loop()
+    try:
+        await loop.run_in_executor(None, _load_transcribe_blocking, size)
+    except ImportError:
+        key = "parakeet_missing" if size == "parakeet" else "whisper_missing"
+        return web.json_response({"error": _ui_text(key, config)}, status=501)
+    except Exception as exc:  # noqa: BLE001 - download/model errors must reach the panel
+        return web.json_response({"error": _ui_text("transcribe_failed", config, error=str(exc))}, status=500)
+    return web.json_response({"loaded": size})
+
+
 def _transcribe_blocking(audio, size, language):
     if size == "parakeet":
         return _transcribe_parakeet(audio)
