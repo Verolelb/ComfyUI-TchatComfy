@@ -1728,6 +1728,18 @@ function bindEvents() {
   });
 
   els.mic.addEventListener("click", toggleRecording);
+  // Back from another tab or window: always show the latest messages.
+  const stickOnReturn = () => {
+    if (!state.els?.messages) return;
+    scrollToBottom();
+    requestAnimationFrame(scrollToBottom);
+    setTimeout(scrollToBottom, 150);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) stickOnReturn();
+  });
+  window.addEventListener("focus", stickOnReturn);
+  window.addEventListener("pageshow", stickOnReturn);
   document.getElementById("tchat_comfy-web").addEventListener("click", toggleWeb);
   document.getElementById("tchat_comfy-run").addEventListener("click", () => runPrompt(els.input.value));
   document.getElementById("tchat_comfy-stop").addEventListener("click", stopCurrent);
