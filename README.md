@@ -88,7 +88,7 @@ pip install -r ComfyUI-TchatComfy/requirements.txt
 
 Restart ComfyUI: the `💬 Tchat Comfy` button appears in the bottom right corner of the interface.
 
-The Whisper `small` model (~480 MB) is downloaded automatically the first time you use the microphone; model and language are set in ⚙. The list also offers `Whisper large-v3-turbo` (~1.6 GB, fast) and `NVIDIA Parakeet TDT 0.6B v3` (~2.5 GB, 25 languages, downloaded on first use with `transformers`).
+The Whisper `small` model (~480 MB) is downloaded automatically the first time you use the microphone; model and language are set in ⚙. The list also offers `Whisper large-v3-turbo` (~1.6 GB, fast) and `NVIDIA Parakeet TDT 0.6B v3` (~670 MB, sherpa-onnx int8 build, 25 languages, downloaded on first use; needs the `sherpa-onnx` package).
 
 PDF and DOCX support is optional and needs `pypdf` (or `PyPDF2`) and `python-docx`:
 
@@ -251,7 +251,7 @@ This is the only moment the node touches ComfyUI's GPU. With a chat model alread
 
 ## Audio and silence detection
 
-The 🎙 button records the microphone, then the server transcribes the audio locally with Whisper (faster-whisper, CPU, `int8`) or, if you pick it in ⚙, with **NVIDIA Parakeet TDT 0.6B v3** (`transformers`, CPU; it detects the language by itself and ignores the language setting). The text is added to the input field; if **Automatic sending of the transcription** is on, the message is sent right away, and the workflow follows when automatic run is on. In ⚙, under the model picker, one line shows whether faster-whisper is installed, its version, the chosen model, whether it is on disk and its size, with the folder path; the **📂 Open the model folder** button opens it. While Whisper works in the chat, the status shows **Transcribing the sound…**.
+The 🎙 button records the microphone, then the server transcribes the audio locally with Whisper (faster-whisper, CPU, `int8`) or, if you pick it in ⚙, with **NVIDIA Parakeet TDT 0.6B v3** (`sherpa-onnx`, int8 build, CPU; it detects the language by itself and ignores the language setting). The text is added to the input field; if **Automatic sending of the transcription** is on, the message is sent right away, and the workflow follows when automatic run is on. In ⚙, under the model picker, one line shows whether faster-whisper is installed, its version, the chosen model, whether it is on disk and its size, with the folder path; the **📂 Open the model folder** button opens it. While Whisper works in the chat, the status shows **Transcribing the sound…**.
 
 Changing the transcription model in ⚙ unloads the old loaded model (route `/tchat_comfy/transcribe_unload`). The **Unload the audio transcription model automatically after each transcription** checkbox (off by default, `transcribe_auto_unload` in `config.json`, also in the chat bar as « Auto 🎙 ») frees the transcription model after each transcription; otherwise it stays in memory until ComfyUI restarts.
 
@@ -374,7 +374,7 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 ## Limitations
 
 - Transcription starts after recording stops: no real-time word-by-word transcription.
-- Transcription runs on the CPU in `int8`; `small` stays fast, `medium` and `large-v3` are much slower. `large-v3-turbo` is nearly as accurate as `large-v3` but much faster. Parakeet runs on the CPU with PyTorch, handles 25 languages (including French) and needs `transformers` (present in ComfyUI).
+- Transcription runs on the CPU in `int8`; `small` stays fast, `medium` and `large-v3` are much slower. `large-v3-turbo` is nearly as accurate as `large-v3` but much faster. Parakeet runs on the CPU with sherpa-onnx (int8 build, ~670 MB), handles 25 languages (including French) and needs the `sherpa-onnx` package (installed from `requirements.txt`).
 - PDFs require `pypdf` or `PyPDF2`, DOCX requires `python-docx`: without them those formats are refused (text files always work).
 - Documents are limited to 3 per message, 20 MB and 60,000 characters each; audio is limited to 30 MB per recording.
 - The last conversation is saved in `tchat_comfy/last_chat.json` inside ComfyUI's user directory and loaded again when the panel opens, even after a ComfyUI restart; the ＋ button clears it. If the attached images make the save request too heavy, the conversation is saved without them (text and documents are kept).

@@ -128,7 +128,8 @@ def _nearest_ctx(value):
 
 _WHISPER_MODELS = {}
 _WHISPER_LOCK = threading.Lock()
-_PARAKEET_MODEL = "nvidia/parakeet-tdt-0.6b-v3"
+_PARAKEET_MODEL = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+_PARAKEET_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
 _PARAKEET_PIPELINES = {}
 
 
@@ -801,7 +802,7 @@ _UI_TEXT = {
             "décoche « Fantastic Loader en entrée » : l'audio passera par Whisper en texte."
         ),
         "whisper_missing": "faster-whisper n'est pas installé dans le Python de ComfyUI.",
-        "parakeet_missing": "transformers n'est pas installé dans le Python de ComfyUI.",
+        "parakeet_missing": "sherpa-onnx n'est pas installé dans le Python de ComfyUI.",
         "transcribe_failed": "Transcription impossible : {error}",
         "document_invalid": "Document invalide.",
         "document_empty": "Document vide.",
@@ -872,7 +873,7 @@ _UI_TEXT = {
             "'Fantastic Loader input': the audio goes through Whisper as text."
         ),
         "whisper_missing": "faster-whisper is not installed in ComfyUI's Python.",
-        "parakeet_missing": "transformers is not installed in ComfyUI's Python.",
+        "parakeet_missing": "sherpa-onnx is not installed in ComfyUI's Python.",
         "transcribe_failed": "Transcription failed: {error}",
         "document_invalid": "Invalid document.",
         "document_empty": "Empty document.",
@@ -3568,11 +3569,11 @@ def _whisper_models_status():
         installed = False
         version = ""
     try:
-        import transformers
+        import sherpa_onnx
 
-        transformers_version = str(getattr(transformers, "__version__", "") or "")
+        parakeet_version = str(getattr(sherpa_onnx, "__version__", "") or "")
     except Exception:  # noqa: BLE001 - shown as missing in the panel
-        transformers_version = ""
+        parakeet_version = ""
     repos = {
         "tiny": ("Systran/faster-whisper-tiny", "model.bin"),
         "base": ("Systran/faster-whisper-base", "model.bin"),
@@ -3580,7 +3581,7 @@ def _whisper_models_status():
         "medium": ("Systran/faster-whisper-medium", "model.bin"),
         "large-v3": ("Systran/faster-whisper-large-v3", "model.bin"),
         "large-v3-turbo": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", "model.bin"),
-        "parakeet": (_PARAKEET_MODEL, "model.safetensors"),
+        "parakeet": (_PARAKEET_MODEL, "encoder.int8.onnx"),
     }
     try:
         from huggingface_hub import constants
@@ -3623,7 +3624,7 @@ def _whisper_models_status():
     return {
         "installed": installed,
         "version": version,
-        "transformers_version": transformers_version,
+        "parakeet_version": parakeet_version,
         "cache_dir": cache_dir,
         "models": models,
     }
@@ -3645,23 +3646,34 @@ def _get_whisper_model(size):
         return model
 
 
-def _get_parakeet_pipeline():
+def _get_parakeet_recognizer():
     with _WHISPER_LOCK:
-        pipe = _PARAKEET_PIPELINES.get("pipe")
-        if pipe is None:
-            from transformers import pipeline
+        recognizer = _PARAKEET_PIPELINES.get("recognizer")
+        if recognizer is None:
+            import sherpa_onnx
+            from huggingface_hub import snapshot_download
 
-            pipe = pipeline("automatic-speech-recognition", model=_PARAKEET_MODEL, device="cpu")
-            _PARAKEET_PIPELINES["pipe"] = pipe
-        return pipe
+            folder = snapshot_download(repo_id=_PARAKEET_MODEL, allow_patterns=list(_PARAKEET_FILES))
+            recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+                encoder=os.path.join(folder, "encoder.int8.onnx"),
+                decoder=os.path.join(folder, "decoder.int8.onnx"),
+                joiner=os.path.join(folder, "joiner.int8.onnx"),
+                tokens=os.path.join(folder, "tokens.txt"),
+                num_threads=4,
+                provider="cpu",
+                decoding_method="greedy_search",
+                model_type="nemo_transducer",
+            )
+            _PARAKEET_PIPELINES["recognizer"] = recognizer
+        return recognizer
 
 
 def _transcribe_parakeet(audio):
-    pipe = _get_parakeet_pipeline()
-    result = pipe({"array": audio.astype(np.float32), "sampling_rate": 16000})
-    if isinstance(result, list):
-        result = result[0] if result else {}
-    return str((result or {}).get("text") or "").strip()
+    recognizer = _get_parakeet_recognizer()
+    stream = recognizer.create_stream()
+    stream.accept_waveform(16000, audio.astype(np.float32))
+    recognizer.decode_stream(stream)
+    return str(stream.result.text or "").strip()
 
 
 def _unload_transcribe_models(keep=""):

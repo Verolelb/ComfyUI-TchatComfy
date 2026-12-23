@@ -86,7 +86,7 @@ pip install -r ComfyUI-TchatComfy/requirements.txt
 
 Redémarre ComfyUI : le bouton `💬 Tchat Comfy` apparaît en bas à droite de l'interface.
 
-Le modèle Whisper `small` (~480 Mo) est téléchargé automatiquement à la première utilisation du micro ; le modèle et la langue se règlent dans ⚙. La liste propose aussi `Whisper large-v3-turbo` (~1,6 Go, rapide) et `NVIDIA Parakeet TDT 0.6B v3` (~2,5 Go, 25 langues, téléchargé au premier usage avec `transformers`).
+Le modèle Whisper `small` (~480 Mo) est téléchargé automatiquement à la première utilisation du micro ; le modèle et la langue se règlent dans ⚙. La liste propose aussi `Whisper large-v3-turbo` (~1,6 Go, rapide) et `NVIDIA Parakeet TDT 0.6B v3` (~670 Mo, version int8 de sherpa-onnx, 25 langues, téléchargé au premier usage ; demande le paquet `sherpa-onnx`).
 
 Les documents PDF et DOCX sont optionnels et demandent `pypdf` (ou `PyPDF2`) et `python-docx` :
 
@@ -249,7 +249,7 @@ C'est le seul moment où la node touche au GPU de ComfyUI. Quand un modèle de c
 
 ## Audio et détection de silence
 
-Le bouton 🎙 enregistre le micro, puis le serveur transcrit l'audio localement avec Whisper (faster-whisper, CPU, `int8`) ou, si tu le choisis dans ⚙, avec **NVIDIA Parakeet TDT 0.6B v3** (`transformers`, CPU ; il détecte la langue seul et ignore le réglage de langue). Le texte est ajouté au champ de saisie ; si l'option **Envoi automatique de la transcription** est active, le message part tout seul, et le workflow suit si le lancement automatique est actif. Dans ⚙, sous le choix du modèle, une ligne indique si faster-whisper est installé, sa version, le modèle réglé, sa présence sur le disque et sa taille, avec le chemin du dossier ; le bouton **📂 Ouvrir le dossier du modèle** l'ouvre. Pendant une transcription dans le chat, le statut affiche **Transcription du son…**.
+Le bouton 🎙 enregistre le micro, puis le serveur transcrit l'audio localement avec Whisper (faster-whisper, CPU, `int8`) ou, si tu le choisis dans ⚙, avec **NVIDIA Parakeet TDT 0.6B v3** (`sherpa-onnx`, version int8, CPU ; il détecte la langue seul et ignore le réglage de langue). Le texte est ajouté au champ de saisie ; si l'option **Envoi automatique de la transcription** est active, le message part tout seul, et le workflow suit si le lancement automatique est actif. Dans ⚙, sous le choix du modèle, une ligne indique si faster-whisper est installé, sa version, le modèle réglé, sa présence sur le disque et sa taille, avec le chemin du dossier ; le bouton **📂 Ouvrir le dossier du modèle** l'ouvre. Pendant une transcription dans le chat, le statut affiche **Transcription du son…**.
 
 Changer de modèle de transcription dans ⚙ décharge l'ancien modèle chargé (route `/tchat_comfy/transcribe_unload`). La case **Décharger automatiquement le modèle de transcription audio après chaque transcription** (désactivée par défaut, `transcribe_auto_unload` dans `config.json`, aussi dans la barre du chat sous « Auto 🎙 ») libère le modèle de transcription après chaque transcription ; sinon il reste en mémoire jusqu'au redémarrage de ComfyUI.
 
@@ -372,7 +372,7 @@ Le serveur exécute la boucle d'appels d'outils (3 tours maximum, puis réponse 
 ## Limites
 
 - La transcription démarre après l'arrêt de l'enregistrement : pas de transcription mot-à-mot en temps réel.
-- La transcription tourne sur le CPU en `int8` ; le modèle `small` reste rapide, `medium` et `large-v3` sont nettement plus lents. `large-v3-turbo` est presque aussi précis que `large-v3` mais bien plus rapide. Parakeet tourne sur le CPU avec PyTorch, traite 25 langues (dont le français) et demande `transformers` (présent dans ComfyUI).
+- La transcription tourne sur le CPU en `int8` ; le modèle `small` reste rapide, `medium` et `large-v3` sont nettement plus lents. `large-v3-turbo` est presque aussi précis que `large-v3` mais bien plus rapide. Parakeet tourne sur le CPU avec sherpa-onnx (version int8, ~670 Mo), traite 25 langues (dont le français) et demande le paquet `sherpa-onnx` (installé par `requirements.txt`).
 - Les PDF demandent `pypdf` ou `PyPDF2`, les DOCX demandent `python-docx` : sans ces modules, ces formats sont refusés (les fichiers texte passent toujours).
 - Documents limités à 3 par message, 20 Mo et 60 000 caractères chacun ; audio limité à 30 Mo par enregistrement.
 - Le dernier chat est sauvegardé dans `tchat_comfy/last_chat.json`, dans le dossier `user` de ComfyUI, et rechargé à l'ouverture du panneau, même après un redémarrage de ComfyUI ; le bouton ＋ l'efface. Si les images jointes rendent la sauvegarde trop lourde, le chat est enregistré sans elles (le texte et les documents sont gardés).

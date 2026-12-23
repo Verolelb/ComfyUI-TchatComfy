@@ -213,9 +213,9 @@ const I18N = {
     whisperMedium: "Whisper medium (~1,5 Go)",
     whisperLarge: "Whisper large-v3 (~3 Go)",
     whisperLargeTurbo: "Whisper large-v3-turbo (rapide, ~1,6 Go)",
-    whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~2,5 Go)",
-    parakeetLibOk: "transformers {0}",
-    parakeetLibMissing: "transformers non installé dans le Python de ComfyUI",
+    whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~670 Mo, int8)",
+    parakeetLibOk: "sherpa-onnx {0}",
+    parakeetLibMissing: "sherpa-onnx non installé dans le Python de ComfyUI",
     micBrowser: "Micro : reconnaissance vocale du navigateur",
     micBrowserHint: "Coché : le bouton 🎙 utilise la reconnaissance vocale du navigateur au lieu de Whisper. Seul le micro est concerné.",
     micBrowserAvailable: "Disponible dans ce navigateur.",
@@ -607,9 +607,9 @@ const I18N = {
     whisperMedium: "Whisper medium (~1.5 GB)",
     whisperLarge: "Whisper large-v3 (~3 GB)",
     whisperLargeTurbo: "Whisper large-v3-turbo (fast, ~1.6 GB)",
-    whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~2.5 GB)",
-    parakeetLibOk: "transformers {0}",
-    parakeetLibMissing: "transformers is not installed in ComfyUI's Python",
+    whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~670 MB, int8)",
+    parakeetLibOk: "sherpa-onnx {0}",
+    parakeetLibMissing: "sherpa-onnx is not installed in ComfyUI's Python",
     micBrowser: "Microphone: browser speech recognition",
     micBrowserHint: "Checked: the 🎙 button uses the browser speech recognition instead of Whisper. Only the microphone is affected.",
     micBrowserAvailable: "Available in this browser.",
@@ -1507,8 +1507,8 @@ function renderWhisperInfo() {
   const isParakeet = size === "parakeet";
   const parts = [
     isParakeet
-      ? info.transformers_version
-        ? t("parakeetLibOk", info.transformers_version)
+      ? info.parakeet_version
+        ? t("parakeetLibOk", info.parakeet_version)
         : t("parakeetLibMissing")
       : info.installed
         ? t("whisperLibOk", info.version || "?")
