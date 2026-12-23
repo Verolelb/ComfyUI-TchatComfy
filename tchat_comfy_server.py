@@ -1097,7 +1097,7 @@ async def _fetch_models(session, base_url, config=None):
             raise web.HTTPBadGateway(text=_ui_text("models_refused", config))
         data = await response.json()
         return [
-            {"id": entry.get("id"), "type": "llm", "state": None}
+            {"id": entry.get("id"), "type": "llm", "state": _model_lifecycle(entry) or None}
             for entry in data.get("data", [])
             if entry.get("id")
         ]
@@ -3456,7 +3456,8 @@ async def tchat_comfy(request):
             try:
                 models = await _fetch_models(session, base_url, config)
                 state = next((m.get("state") for m in models if m.get("id") == model), None)
-                if state in ("unloaded", "loading"):
+                # llama.cpp router says "unloaded"/"loading"; LM Studio says "not-loaded"/"loading".
+                if state and state not in ("loaded", "sleeping"):
                     phase = "loading"
             except Exception:  # noqa: BLE001 - the status is only a hint for the panel
                 pass
