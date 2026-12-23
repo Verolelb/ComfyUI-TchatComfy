@@ -209,7 +209,7 @@ const I18N = {
     whisperFolder: "dossier : {0}",
     whisperTiny: "Whisper tiny (rapide, ~75 Mo)",
     whisperBase: "Whisper base (~145 Mo)",
-    whisperSmall: "Whisper small (recommandé, ~480 Mo)",
+    whisperSmall: "Whisper small (~480 Mo)",
     whisperMedium: "Whisper medium (~1,5 Go)",
     whisperLarge: "Whisper large-v3 (~3 Go)",
     whisperLargeTurbo: "Whisper large-v3-turbo (rapide, ~1,6 Go)",
@@ -603,7 +603,7 @@ const I18N = {
     whisperFolder: "folder: {0}",
     whisperTiny: "Whisper tiny (fast, ~75 MB)",
     whisperBase: "Whisper base (~145 MB)",
-    whisperSmall: "Whisper small (recommended, ~480 MB)",
+    whisperSmall: "Whisper small (~480 MB)",
     whisperMedium: "Whisper medium (~1.5 GB)",
     whisperLarge: "Whisper large-v3 (~3 GB)",
     whisperLargeTurbo: "Whisper large-v3-turbo (fast, ~1.6 GB)",
@@ -1499,7 +1499,7 @@ function renderWhisperInfo() {
     return;
   }
   const select = document.getElementById("tchat_comfy-cfg-whisper");
-  const size = (select && select.value) || state.config?.transcribe_model || "medium";
+  const size = (select && select.value) || state.config?.transcribe_model || "parakeet";
   const model = info.models?.[size] || {};
   const folder = whisperFolderFor(info, size);
   const locale = language() === "en" ? "en-GB" : "fr-FR";

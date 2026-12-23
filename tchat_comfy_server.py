@@ -96,7 +96,7 @@ CONFIG_DEFAULTS = {
     "max_documents": 3,
     "hf_token": "",
     "bg_scope": "images",
-    "transcribe_model": "small",
+    "transcribe_model": "parakeet",
     "transcribe_language": "auto",
     "auto_run": True,
     "auto_send_audio": True,

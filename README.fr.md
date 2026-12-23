@@ -86,7 +86,7 @@ pip install -r ComfyUI-TchatComfy/requirements.txt
 
 Redémarre ComfyUI : le bouton `💬 Tchat Comfy` apparaît en bas à droite de l'interface.
 
-Le modèle Whisper `small` (~480 Mo) est téléchargé automatiquement à la première utilisation du micro ; le modèle et la langue se règlent dans ⚙. La liste propose aussi `Whisper large-v3-turbo` (~1,6 Go, rapide) et `NVIDIA Parakeet TDT 0.6B v3` (~670 Mo, version int8 de sherpa-onnx, 25 langues, téléchargé au premier usage ; demande le paquet `sherpa-onnx`).
+Le modèle par défaut est **NVIDIA Parakeet TDT 0.6B v3** (~670 Mo, version int8 de sherpa-onnx, 25 langues), téléchargé automatiquement à la première utilisation du micro ou d'un son de la node ; il demande le paquet `sherpa-onnx`. Le modèle et la langue se règlent dans ⚙. La liste propose aussi les Whisper `tiny`, `base`, `small` (~480 Mo), `medium`, `large-v3` et `large-v3-turbo` (~1,6 Go, rapide).
 
 Les documents PDF et DOCX sont optionnels et demandent `pypdf` (ou `PyPDF2`) et `python-docx` :
 
@@ -327,7 +327,7 @@ Le bouton ⚙ du panneau permet de modifier :
 | Décharger automatiquement le modèle après chaque réponse | activé | libère la mémoire GPU |
 | Accès Internet (recherche web + ouverture d'URL) | désactivé | outils web côté serveur |
 | Utiliser Fantastic (images, vidéos, audio du workflow) | désactivé | reprend les médias d'une node Fantastic H3 Prompt Builder / Media Loader après un run, pour le message suivant |
-| Modèle de transcription audio | `small` | Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` ; NVIDIA Parakeet TDT 0.6B v3 (`parakeet`) |
+| Modèle de transcription audio | `parakeet` | NVIDIA Parakeet TDT 0.6B v3 (`parakeet`) ; Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` |
 | Micro : reconnaissance vocale du navigateur | désactivé | le bouton 🎙 utilise la reconnaissance vocale du navigateur à la place de Whisper (micro seul) |
 | Décharger automatiquement le modèle de transcription audio après chaque transcription | désactivé | libère Whisper ou Parakeet après chaque transcription (case « Auto 🎙 » dans le chat) |
 | Langue de la transcription | détection auto | français, anglais, détection auto, espagnol, allemand, italien |
@@ -372,7 +372,7 @@ Le serveur exécute la boucle d'appels d'outils (3 tours maximum, puis réponse 
 ## Limites
 
 - La transcription démarre après l'arrêt de l'enregistrement : pas de transcription mot-à-mot en temps réel.
-- La transcription tourne sur le CPU en `int8` ; le modèle `small` reste rapide, `medium` et `large-v3` sont nettement plus lents. `large-v3-turbo` est presque aussi précis que `large-v3` mais bien plus rapide. Parakeet tourne sur le CPU avec sherpa-onnx (version int8, ~670 Mo), traite 25 langues (dont le français) et demande le paquet `sherpa-onnx` (installé par `requirements.txt`).
+- La transcription tourne sur le CPU en `int8` ; les modèles `small` restent rapides, `medium` et `large-v3` sont nettement plus lents. `large-v3-turbo` est presque aussi précis que `large-v3` mais bien plus rapide. Parakeet tourne sur le CPU avec sherpa-onnx (version int8, ~670 Mo), traite 25 langues (dont le français) et demande le paquet `sherpa-onnx` (installé par `requirements.txt`).
 - Les PDF demandent `pypdf` ou `PyPDF2`, les DOCX demandent `python-docx` : sans ces modules, ces formats sont refusés (les fichiers texte passent toujours).
 - Documents limités à 3 par message, 20 Mo et 60 000 caractères chacun ; audio limité à 30 Mo par enregistrement.
 - Le dernier chat est sauvegardé dans `tchat_comfy/last_chat.json`, dans le dossier `user` de ComfyUI, et rechargé à l'ouverture du panneau, même après un redémarrage de ComfyUI ; le bouton ＋ l'efface. Si les images jointes rendent la sauvegarde trop lourde, le chat est enregistré sans elles (le texte et les documents sont gardés).
@@ -395,7 +395,7 @@ Le serveur exécute la boucle d'appels d'outils (3 tours maximum, puis réponse 
 | « Le modèle audio/vidéo a refusé le son » | choisis Gemma 4 comme **Modèle audio/vidéo** dans ⚙, clique sur `↻`, puis redémarre le serveur ; ou décoche **Utiliser Fantastic** pour que l'audio passe par Whisper en texte |
 | Le silence n'est jamais détecté | baisse le seuil, et vérifie que la barre du vumètre monte quand tu parles |
 | L'enregistrement coupe pendant la phrase | monte le seuil de silence |
-| Le premier enregistrement est long | le modèle Whisper `small` se télécharge à la première utilisation |
+| Le premier enregistrement est long | le modèle Parakeet (~670 Mo) se télécharge et se charge à la première utilisation |
 | PDF ou DOCX refusé | installe `pypdf` et `python-docx` |
 | « Sans fond » ne change rien | vérifie que `ComfyUI/models/background_removal/birefnet.safetensors` existe : sans ce fichier, la case n'a aucun effet |
 | Pic de VRAM pendant le détourage | baisse **Réduire** (0,5 MP) : la résolution d'inférence suit la taille de l'image |

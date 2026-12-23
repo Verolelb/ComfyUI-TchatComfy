@@ -88,7 +88,7 @@ pip install -r ComfyUI-TchatComfy/requirements.txt
 
 Restart ComfyUI: the `💬 Tchat Comfy` button appears in the bottom right corner of the interface.
 
-The Whisper `small` model (~480 MB) is downloaded automatically the first time you use the microphone; model and language are set in ⚙. The list also offers `Whisper large-v3-turbo` (~1.6 GB, fast) and `NVIDIA Parakeet TDT 0.6B v3` (~670 MB, sherpa-onnx int8 build, 25 languages, downloaded on first use; needs the `sherpa-onnx` package).
+The default model is **NVIDIA Parakeet TDT 0.6B v3** (~670 MB, sherpa-onnx int8 build, 25 languages), downloaded automatically the first time you use the microphone or a sound from the node; it needs the `sherpa-onnx` package. Model and language are set in ⚙. The list also offers Whisper `tiny`, `base`, `small` (~480 MB), `medium`, `large-v3` and `large-v3-turbo` (~1.6 GB, fast).
 
 PDF and DOCX support is optional and needs `pypdf` (or `PyPDF2`) and `python-docx`:
 
@@ -329,7 +329,7 @@ The ⚙ button in the panel lets you change:
 | Unload the model automatically after each answer | on | frees GPU memory |
 | Internet access (web search + URL opening) | off | server-side web tools |
 | Use Fantastic (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
-| Audio transcription model | `small` | Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo`; NVIDIA Parakeet TDT 0.6B v3 (`parakeet`) |
+| Audio transcription model | `parakeet` | NVIDIA Parakeet TDT 0.6B v3 (`parakeet`); Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` |
 | Microphone: browser speech recognition | off | the 🎙 button uses the browser speech recognition instead of Whisper (microphone only) |
 | Unload the audio transcription model automatically after each transcription | off | frees Whisper or Parakeet after each transcription (« Auto 🎙 » checkbox in the chat) |
 | Transcription language | Auto-detect | French, English, auto-detect, Spanish, German, Italian |
@@ -397,7 +397,7 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 | "The audio/video model refused the sound" | pick Gemma 4 as the **Audio/video model** in ⚙, click `↻`, then restart the server; or untick **Use Fantastic** so the audio goes through Whisper as text |
 | Silence is never detected | lower the threshold, and check that the meter bar rises when you speak |
 | Recording cuts in the middle of a sentence | raise the silence threshold |
-| The first recording is slow | the Whisper `small` model is downloading on first use |
+| The first recording is slow | the Parakeet model (~670 MB) is downloading and loading on first use |
 | PDF or DOCX refused | install `pypdf` and `python-docx` |
 | **No BG** does nothing | check that `ComfyUI/models/background_removal/birefnet.safetensors` exists: without it the checkbox has no effect |
 | VRAM peak during the cut-out | lower **Shrink** (0.5 MP): the inference resolution follows the picture |
