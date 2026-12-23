@@ -259,7 +259,7 @@ The **Microphone: browser speech recognition** checkbox (off by default, `mic_br
 
 **Stop on silence** (off by default): with the option checked, recording stops after **2 seconds of silence**, then transcription, sending and the workflow follow without touching the keyboard.
 
-**Open the microphone automatically when the workflow ends** (⚙, off by default, `auto_mic_after_run` in `config.json`): when a workflow finishes, the 🎙 recording starts on its own, if no recording or answer is already running. Combined with the silence stop and automatic sending, the turns chain without a click. The browser speech recognition option applies here too.
+**Open the microphone automatically when the workflow ends** (⚙, off by default, `auto_mic_after_run` in `config.json`): when a workflow finishes, the 🎙 recording starts on its own, if no recording or answer is already running. It only happens for a run started from a voice transcription: a message typed by hand leaves the mic off. Combined with the silence stop and automatic sending, the turns chain without a click. The browser speech recognition option applies here too.
 
 While recording, a **level meter** appears next to the timer:
 

@@ -257,7 +257,7 @@ La case **Micro : reconnaissance vocale du navigateur** (désactivée par défau
 
 **Arrêt sur silence** (désactivé par défaut) : avec l'option cochée, l'enregistrement s'arrête après **2 secondes de silence**, puis la transcription, l'envoi et le workflow s'enchaînent sans toucher au clavier.
 
-**Ouvrir le micro automatiquement à la fin du workflow** (dans ⚙, désactivé par défaut, `auto_mic_after_run` dans `config.json`) : à la fin d'un workflow, l'enregistrement 🎙 démarre tout seul, si aucun enregistrement ni réponse n'est déjà en cours. Avec l'arrêt sur silence et l'envoi automatique, les tours s'enchaînent sans clic. L'option de reconnaissance vocale du navigateur s'applique ici aussi.
+**Ouvrir le micro automatiquement à la fin du workflow** (dans ⚙, désactivé par défaut, `auto_mic_after_run` dans `config.json`) : à la fin d'un workflow, l'enregistrement 🎙 démarre tout seul, si aucun enregistrement ni réponse n'est déjà en cours. Cela n'arrive que pour un lancement fait par une transcription vocale : un message tapé à la main laisse le micro éteint. Avec l'arrêt sur silence et l'envoi automatique, les tours s'enchaînent sans clic. L'option de reconnaissance vocale du navigateur s'applique ici aussi.
 
 Pendant l'enregistrement, un **vumètre** apparaît à côté du chrono :
 

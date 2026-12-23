@@ -890,6 +890,8 @@ const state = {
   prompts: {},
   recording: false,
   recStarting: false,
+  voiceChain: false,
+  voiceRun: false,
   micPreparing: null,
   micCapture: null,
   recognition: null,
@@ -4235,6 +4237,10 @@ async function sendMessage() {
     return;
   }
 
+  // Only a message sent from a voice transcription keeps the mic chain on.
+  state.voiceRun = state.voiceChain === true;
+  state.voiceChain = false;
+
   await syncDurationFromNodes();
   await attachH3Media();
 
@@ -5352,6 +5358,7 @@ async function applyTranscription(text) {
   autoGrowInput();
   input.focus();
   setStatus(t("transcriptionAdded"));
+  state.voiceChain = true;
   if (state.config?.auto_send_audio !== false && !state.busy) {
     await sendMessage();
   }
@@ -5701,7 +5708,7 @@ app.registerExtension({
     renderMessages();
     void checkFirstRun();
     api.addEventListener("execution_start", () => {
-      if (state.config?.auto_mic_after_run === true && !state.recording) {
+      if (state.config?.auto_mic_after_run === true && state.voiceRun === true && !state.recording) {
         // Warm the mic and the transcription model during the run.
         void prepareMic()
           .then(() => {
@@ -5709,6 +5716,8 @@ app.registerExtension({
           })
           .catch(() => {});
         void preloadTranscribeModel().catch(() => {});
+      } else {
+        releasePreparedMic();
       }
     });
     api.addEventListener("execution_success", () => {
@@ -5717,10 +5726,13 @@ app.registerExtension({
       void refreshServerDuration();
       if (state.repeat?.busy) {
         state.repeat.pending = true;
+        state.voiceRun = false;
         return;
       }
+      const voiceRun = state.voiceRun === true;
+      state.voiceRun = false;
       void maybeAutoRepeat();
-      if (state.config?.auto_mic_after_run === true && !state.recording && !state.busy) {
+      if (state.config?.auto_mic_after_run === true && voiceRun && !state.recording && !state.busy) {
         void toggleRecording();
       } else {
         releasePreparedMic();
@@ -5728,10 +5740,12 @@ app.registerExtension({
     });
     api.addEventListener("execution_error", () => {
       if (!state.repeat?.busy) setStatus(t("promptFailed"));
+      state.voiceRun = false;
       stopRepeat(t("repeatFailed"));
       releasePreparedMic();
     });
     api.addEventListener("execution_interrupted", () => {
+      state.voiceRun = false;
       stopRepeat(t("repeatStopped"));
       releasePreparedMic();
     });
