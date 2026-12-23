@@ -2306,6 +2306,9 @@ function syncProfileRow() {
   styleInput.value = profile === "custom" ? "" : String(styles[profile] || "");
   styleInput.disabled = profile === "custom";
   styleInput.classList.toggle("tchat_comfy-hidden", profile === "custom");
+  // Sound options only belong to the MiniMax H3 reference video profile.
+  const omniRow = document.getElementById("tchat_comfy-omni-row");
+  if (omniRow) omniRow.classList.toggle("tchat_comfy-hidden", profile !== "video_ref");
   renderPromptSelect();
 }
 
@@ -3980,7 +3983,8 @@ async function attachH3Media() {
   if (!images.length && !audios.length && !hasVideo) return;
   setStatus(t("h3Attaching"));
   const omni = String(state.config?.omni_model || "").trim();
-  const useOmni = Boolean(omni) && state.config?.omni_audio === true && (hasVideo || audios.length > 0);
+  const useOmni =
+    Boolean(omni) && state.config?.omni_audio === true && activeProfile() === "video_ref" && (hasVideo || audios.length > 0);
   const start = state.attachments.length;
   // Loader pictures are reference pictures; the following ones are frames of the video.
   const pictureCount = Math.min(
@@ -4008,7 +4012,7 @@ async function attachH3Media() {
     return;
   }
   renderAttachments();
-  if (state.config?.transcribe_audio !== true) return;
+  if (state.config?.transcribe_audio !== true || activeProfile() !== "video_ref") return;
   if (audios.length) setStatus(t("whisperBusy"));
   for (const audio of audios) {
     try {
@@ -4135,10 +4139,11 @@ async function sendMessage() {
     state.config.profile_styles = { ...(state.config.profile_styles || {}), [profile]: style };
   }
   const omniModel = String(state.config?.omni_model || "").trim();
-  const omniAudioOn = Boolean(omniModel) && state.config?.omni_audio === true;
+  const h3Ref = profile === "video_ref";
+  const omniAudioOn = Boolean(omniModel) && state.config?.omni_audio === true && h3Ref;
   if (!omniAudioOn && state.pendingAudios.length) {
     // Gemma 4 is off for sound: Whisper transcribes it only when sound transcription is on.
-    if (state.config?.transcribe_audio === true) {
+    if (state.config?.transcribe_audio === true && h3Ref) {
       setStatus(t("whisperBusy"));
       for (const audio of state.pendingAudios) {
         try {
