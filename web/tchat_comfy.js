@@ -1664,10 +1664,14 @@ function bindEvents() {
   els.profile?.addEventListener("change", () => void changeProfile(els.profile.value));
   els.style?.addEventListener("change", () => void persistStyle());
 
-  els.model.addEventListener("change", () => {
+  els.model.addEventListener("change", async () => {
     if (!state.config) return;
-    state.config.model = els.model.value;
-    saveConfig({ model: els.model.value });
+    const previous = state.config.model || "";
+    const next = els.model.value;
+    state.config.model = next;
+    await saveConfig({ model: next });
+    if (next === previous || state.busy || state.serverUp !== true) return;
+    await unloadModel({ silent: true });
   });
 
   els.input.addEventListener("keydown", (event) => {

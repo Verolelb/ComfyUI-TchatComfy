@@ -296,6 +296,8 @@ A `llama-server` started with a model via `-m` has **no** unload route: the mode
 
 The **Unload the model automatically after each answer** option does the same without a click, after every answer and after every `⚡ Run`: the GPU goes back to ComfyUI immediately, at the cost of reloading the model on the next message.
 
+Changing the model in the chat list also unloads the loaded models, even when the Auto option is off: the new model starts without the old one in memory. The unload is skipped when a reply is in progress or the server does not answer.
+
 ## Settings
 
 The ⚙ button in the panel lets you change:

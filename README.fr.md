@@ -294,6 +294,8 @@ Un `llama-server` lancé avec un modèle en `-m` n'a **aucune** route de déchar
 
 L'option **Décharger automatiquement le modèle après chaque réponse** fait la même chose sans clic, après chaque réponse du modèle et après chaque `⚡ Run` : le GPU est rendu à ComfyUI tout de suite, au prix d'un rechargement du modèle au message suivant.
 
+Changer de modèle dans la liste du chat décharge aussi les modèles chargés, même si l'option Auto est décochée : le nouveau modèle démarre donc sans l'ancien en mémoire. Le déchargement est sauté si une réponse est en cours ou si le serveur ne répond pas.
+
 ## Réglages
 
 Le bouton ⚙ du panneau permet de modifier :
