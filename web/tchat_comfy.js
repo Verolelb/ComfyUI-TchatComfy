@@ -269,6 +269,13 @@ const I18N = {
     nothingTranscribed: "Rien n'a été transcrit.",
     transcriptionAdded: "Transcription ajoutée",
     transcriptionFailed: "Transcription impossible",
+    updateCheckTitle: "Vérifier les mises à jour sur GitHub",
+    updateChecking: "Vérification des mises à jour…",
+    updateAvailable: "Mise à jour disponible",
+    updateAvailableTitle: "Une nouvelle version est sur GitHub.",
+    updateUpToDate: "Tchat Comfy est à jour.",
+    updateNoGit: "Version locale inconnue : ouvre le dépôt GitHub pour vérifier.",
+    updateFailed: "Vérification des mises à jour impossible : {0}",
     target: "Cible : {0} (#{1})",
     noTarget: "Aucune node Tchat Comfy Prompt dans le graphe — elle sera créée au premier Run.",
     reasoning: "Raisonnement",
@@ -666,6 +673,13 @@ const I18N = {
     nothingTranscribed: "Nothing was transcribed.",
     transcriptionAdded: "Transcription added",
     transcriptionFailed: "Transcription failed",
+    updateCheckTitle: "Check for updates on GitHub",
+    updateChecking: "Checking for updates…",
+    updateAvailable: "Update available",
+    updateAvailableTitle: "A newer version is on GitHub.",
+    updateUpToDate: "Tchat Comfy is up to date.",
+    updateNoGit: "Local version unknown: open the GitHub repository to check.",
+    updateFailed: "Could not check for updates: {0}",
     target: "Target: {0} (#{1})",
     noTarget: "No Tchat Comfy Prompt node in the graph — it will be created on the first Run.",
     reasoning: "Reasoning",
@@ -1069,6 +1083,8 @@ function buildPanel() {
           <span class="tchat_comfy-meter-mark tchat_comfy-hidden" id="tchat_comfy-meter-mark"></span>
         </span>
         <span class="tchat_comfy-tokens" id="tchat_comfy-tokens"></span>
+        <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-update" data-i18n-title="updateCheckTitle">↻</button>
+        <a class="tchat_comfy-btn tchat_comfy-run tchat_comfy-hidden" id="tchat_comfy-update-link" href="https://github.com/Verolelb/ComfyUI-TchatComfy" target="_blank" rel="noopener noreferrer" data-i18n="updateAvailable" data-i18n-title="updateAvailableTitle">Mise à jour disponible</a>
         <span class="tchat_comfy-spacer"></span>
         <a class="tchat_comfy-btn tchat_comfy-coffee" id="tchat_comfy-coffee" href="https://paypal.me/NicolasDEROUSSEAUX" target="_blank" rel="noopener noreferrer" data-i18n-title="coffeeTitle">☕ Buy me a coffee</a>
         <button type="button" class="tchat_comfy-btn tchat_comfy-stop" id="tchat_comfy-stop" data-i18n-title="stopTitle">⏹</button>
@@ -1764,6 +1780,7 @@ function bindEvents() {
   });
 
   els.mic.addEventListener("click", toggleRecording);
+  document.getElementById("tchat_comfy-update")?.addEventListener("click", () => void checkForUpdate());
   // Back from another tab or window: always show the latest messages.
   const stickOnReturn = () => {
     if (!state.els?.messages) return;
@@ -4721,6 +4738,46 @@ function updateTargetLabel() {
     setStatus(t("target", node.title || t("nodeTitle"), node.id));
   } else {
     setStatus(t("noTarget"));
+  }
+}
+
+function showUpdateLink(url) {
+  const link = document.getElementById("tchat_comfy-update-link");
+  if (!link) return;
+  if (url) link.href = url;
+  link.classList.remove("tchat_comfy-hidden");
+}
+
+// Ask the server to compare the local commit with the GitHub main branch.
+async function checkForUpdate() {
+  const button = document.getElementById("tchat_comfy-update");
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  setStatus(t("updateChecking"));
+  try {
+    const response = await api.fetchApi("/tchat_comfy/update_check", { cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    if (data.update_available === true) {
+      showUpdateLink(data.url);
+      setStatus(t("updateAvailable"));
+      toast("info", t("updateAvailable"));
+      return;
+    }
+    if (!data.current) {
+      showUpdateLink(data.url);
+      setStatus(t("updateNoGit"));
+      toast("warning", t("updateNoGit"));
+      return;
+    }
+    document.getElementById("tchat_comfy-update-link")?.classList.add("tchat_comfy-hidden");
+    setStatus(t("updateUpToDate"));
+    toast("success", t("updateUpToDate"));
+  } catch (error) {
+    setStatus(t("updateFailed", error.message || error));
+    toast("warning", t("updateFailed", error.message || error));
+  } finally {
+    button.disabled = false;
   }
 }
 

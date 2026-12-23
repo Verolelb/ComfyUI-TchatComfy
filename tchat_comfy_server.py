@@ -1754,6 +1754,56 @@ async def tchat_comfy_save_config(request):
     return web.json_response({"config": save_config(await request.json())})
 
 
+_UPDATE_REPO = "Verolelb/ComfyUI-TchatComfy"
+_UPDATE_COMMIT_URL = "https://api.github.com/repos/%s/commits/main" % _UPDATE_REPO
+_UPDATE_REPO_URL = "https://github.com/%s" % _UPDATE_REPO
+
+
+def _local_git_commit():
+    """Commit of the node folder, or an empty string when it is not a git clone."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", _NODE_DIR, "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if result.returncode != 0:
+        return ""
+    return result.stdout.strip()
+
+
+@routes.get("/tchat_comfy/update_check")
+async def tchat_comfy_update_check(request):
+    """Tell whether the local commit differs from the GitHub main branch."""
+    current = await asyncio.to_thread(_local_git_commit)
+    try:
+        async with ClientSession(
+            timeout=ClientTimeout(total=10),
+            headers={"User-Agent": "ComfyUI-TchatComfy", "Accept": "application/vnd.github+json"},
+        ) as session:
+            async with session.get(_UPDATE_COMMIT_URL) as response:
+                if response.status != 200:
+                    raise RuntimeError("GitHub %s" % response.status)
+                data = await response.json()
+    except Exception as exc:  # noqa: BLE001 - shown in the panel status line
+        return web.json_response({"error": str(exc) or "GitHub"}, status=502)
+    latest = str(data.get("sha") or "") if isinstance(data, dict) else ""
+    if not latest:
+        return web.json_response({"error": "GitHub"}, status=502)
+    return web.json_response(
+        {
+            "current": current,
+            "latest": latest,
+            "update_available": bool(current) and current != latest,
+            "url": _UPDATE_REPO_URL,
+        }
+    )
+
+
 @routes.get("/tchat_comfy/prompts")
 async def tchat_comfy_get_prompts(request):
     return web.json_response({"prompts": load_prompts()})
