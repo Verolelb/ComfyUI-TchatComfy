@@ -888,6 +888,7 @@ const state = {
   prompts: {},
   recording: false,
   recStarting: false,
+  micPreparing: null,
   recorder: null,
   recognition: null,
   recFinalText: "",
@@ -3694,6 +3695,26 @@ async function requestTranscription(base64Audio) {
   return (data.text || "").trim();
 }
 
+// Open the mic a bit before recording: a fresh stream loses its first seconds.
+async function prepareMic() {
+  if (state.recStream && state.recStream.getAudioTracks().some((track) => track.readyState === "live")) {
+    return state.recStream;
+  }
+  if (state.micPreparing) return state.micPreparing;
+  state.micPreparing = navigator.mediaDevices
+    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+    .finally(() => {
+      state.micPreparing = null;
+    });
+  return state.micPreparing;
+}
+
+function releasePreparedMic() {
+  if (state.recording || state.recStarting) return;
+  state.recStream?.getTracks().forEach((track) => track.stop());
+  state.recStream = null;
+}
+
 async function preloadTranscribeModel() {
   const response = await api.fetchApi("/tchat_comfy/transcribe_load", {
     method: "POST",
@@ -5168,9 +5189,8 @@ async function toggleRecording() {
   if (state.recStarting) return;
   state.recStarting = true;
   try {
-    state.recStream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-    });
+    // Reuse the mic opened during the run, so the first words are not lost.
+    state.recStream = await prepareMic();
   } catch (error) {
     state.recStarting = false;
     toast("error", t("micUnavailable", error.message || error));
@@ -5593,6 +5613,13 @@ app.registerExtension({
     state.els.panel.classList.add("tchat_comfy-hidden");
     renderMessages();
     void checkFirstRun();
+    api.addEventListener("execution_start", () => {
+      if (state.config?.auto_mic_after_run === true && !state.recording) {
+        // Warm the mic and the transcription model during the run.
+        void prepareMic().catch(() => {});
+        void preloadTranscribeModel().catch(() => {});
+      }
+    });
     api.addEventListener("execution_success", () => {
       if (!state.repeat?.busy) setStatus(t("promptDone"));
       // The node sends the duration it really ran with (also when it comes from a linked node).
@@ -5604,13 +5631,19 @@ app.registerExtension({
       void maybeAutoRepeat();
       if (state.config?.auto_mic_after_run === true && !state.recording && !state.busy) {
         void toggleRecording();
+      } else {
+        releasePreparedMic();
       }
     });
     api.addEventListener("execution_error", () => {
       if (!state.repeat?.busy) setStatus(t("promptFailed"));
       stopRepeat(t("repeatFailed"));
+      releasePreparedMic();
     });
-    api.addEventListener("execution_interrupted", () => stopRepeat(t("repeatStopped")));
+    api.addEventListener("execution_interrupted", () => {
+      stopRepeat(t("repeatStopped"));
+      releasePreparedMic();
+    });
     syncDurationToNodes();
     setInterval(watchDurationWidgets, 500);
   },
