@@ -409,3 +409,8 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 | Web search returns nothing | try again later: the queried engines are public and keyless |
 | `Start Server` starts nothing | set the `.bat` path in ⚙: it must end with `.bat`, `.cmd` or `.exe` |
 | The "Choose your profile" label or the green button does not show | reload the page with `Ctrl+F5`; after a repository update, also restart ComfyUI |
+
+## License
+
+This project is released under the GNU General Public License v3.0 (see `LICENSE`).
+Third-party tools and models keep their own licenses: see `THIRD-PARTY-NOTICES.md`, including the CC-BY-4.0 attribution for NVIDIA Parakeet TDT 0.6B v3.

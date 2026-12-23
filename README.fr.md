@@ -407,3 +407,8 @@ Le serveur exécute la boucle d'appels d'outils (3 tours maximum, puis réponse 
 | Recherche web sans résultat | réessaie plus tard : les moteurs interrogés sont publics et sans clé |
 | `Start Server` ne démarre rien | renseigne le chemin du `.bat` dans ⚙ : il doit finir par `.bat`, `.cmd` ou `.exe` |
 | Le libellé « Choisissez votre profil » ou le bouton vert n'apparaît pas | recharge la page avec `Ctrl+F5` ; après une mise à jour du dépôt, redémarre aussi ComfyUI |
+
+## Licence
+
+Ce projet est publié sous licence GNU General Public License v3.0 (voir `LICENSE`).
+Les outils et modèles tiers gardent leur propre licence : voir `THIRD-PARTY-NOTICES.md`, dont l'attribution CC-BY-4.0 pour NVIDIA Parakeet TDT 0.6B v3.
