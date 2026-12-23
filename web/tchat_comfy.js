@@ -1229,6 +1229,9 @@ function buildPanel() {
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-setup-hf-download" data-i18n="setupHfDownload">Télécharger la sélection</button>
       </div>
+      <div class="tchat_comfy-settings-actions">
+        <button type="button" class="tchat_comfy-btn" id="tchat_comfy-setup-close-bottom" data-i18n="close">Fermer</button>
+      </div>
     </div>
   `;
 
@@ -1511,6 +1514,7 @@ function bindEvents() {
   document.getElementById("tchat_comfy-cfg-open-models").addEventListener("click", openModelsFolder);
   document.getElementById("tchat_comfy-cfg-setup-open").addEventListener("click", () => openSetup());
   document.getElementById("tchat_comfy-setup-close").addEventListener("click", closeSetup);
+  document.getElementById("tchat_comfy-setup-close-bottom").addEventListener("click", closeSetup);
   document.getElementById("tchat_comfy-setup-bonsai").addEventListener("change", fillSetupWeights);
   document.getElementById("tchat_comfy-setup-weight").addEventListener("change", updateSetupSizes);
   document.getElementById("tchat_comfy-setup-gemma-on").addEventListener("change", updateSetupSizes);
