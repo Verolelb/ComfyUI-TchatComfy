@@ -253,6 +253,8 @@ This is the only moment the node touches ComfyUI's GPU. With a chat model alread
 
 The 🎙 button records the microphone, then the server transcribes the audio locally with Whisper (faster-whisper, CPU, `int8`) or, if you pick it in ⚙, with **NVIDIA Parakeet TDT 0.6B v3** (`transformers`, CPU; it detects the language by itself and ignores the language setting). The text is added to the input field; if **Automatic sending of the transcription** is on, the message is sent right away, and the workflow follows when automatic run is on. In ⚙, under the model picker, one line shows whether faster-whisper is installed, its version, the chosen model, whether it is on disk and its size, with the folder path; the **📂 Open the model folder** button opens it. While Whisper works in the chat, the status shows **Transcribing the sound…**.
 
+The **Microphone: browser speech recognition** checkbox (off by default, `mic_browser` in `config.json`) only changes the 🎙 button: when ticked, it uses the browser speech recognition (Web Speech API) instead of sending a WAV to Whisper or Parakeet. Sounds from videos and graph media stay on Whisper or Parakeet. The microphone level and the silence stop do not apply in this mode. The **Limits and hints** button opens a pop-up, in the interface language, that explains the differences between Edge, Chrome, Firefox, Brave and Safari, the language used and the 127.0.0.1 or localhost requirement (HTTPS elsewhere). If the browser does not offer speech recognition, the panel keeps the normal recording.
+
 **Stop on silence** (off by default): with the option checked, recording stops after **2 seconds of silence**, then transcription, sending and the workflow follow without touching the keyboard.
 
 While recording, a **level meter** appears next to the timer:
@@ -326,6 +328,7 @@ The ⚙ button in the panel lets you change:
 | Internet access (web search + URL opening) | off | server-side web tools |
 | Use Fantastic (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
 | Audio transcription model | `small` | Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo`; NVIDIA Parakeet TDT 0.6B v3 (`parakeet`) |
+| Microphone: browser speech recognition | off | the 🎙 button uses the browser speech recognition instead of Whisper (microphone only) |
 | Transcription language | Auto-detect | French, English, auto-detect, Spanish, German, Italian |
 
 Settings are saved in `tchat_comfy/config.json` inside ComfyUI's user directory (an older `tchat_bonsai` folder is copied there once at startup). The chosen model is stored there too, but it is picked from the panel's list: it is the one really sent to the server, and a saved model that left the server is replaced by the first available one, that choice being saved as well.

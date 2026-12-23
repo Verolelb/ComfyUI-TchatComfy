@@ -216,6 +216,24 @@ const I18N = {
     whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~2,5 Go)",
     parakeetLibOk: "transformers {0}",
     parakeetLibMissing: "transformers non installé dans le Python de ComfyUI",
+    micBrowser: "Micro : reconnaissance vocale du navigateur",
+    micBrowserHint: "Coché : le bouton 🎙 utilise la reconnaissance vocale du navigateur au lieu de Whisper. Seul le micro est concerné.",
+    micBrowserAvailable: "Disponible dans ce navigateur.",
+    micBrowserUnavailable: "Indisponible dans ce navigateur : le bouton 🎙 garde Whisper ou Parakeet.",
+    micBrowserInfoBtn: "Limites et indications",
+    micBrowserPopupTitle: "Micro du navigateur : limites et indications",
+    micBrowserPopupPoint1: "Seul le bouton 🎙 change : il utilise la reconnaissance vocale du navigateur. Les sons des vidéos et des médias du graphe (Fantastic, Tchat Comfy Input) passent toujours par Whisper ou Parakeet.",
+    micBrowserPopupPoint2: "Le texte arrive pendant que tu parles. Le niveau du micro et l'arrêt sur silence ne marchent pas dans ce mode.",
+    micBrowserPopupPoint3: "Edge : service de Microsoft, en ligne par défaut (le son part chez Microsoft). Chrome : service de Google, en ligne par défaut. Firefox 160 et plus : sur l'ordinateur, 40 langues, à activer dans Réglages → Contrôles IA. Brave 1.100 et plus : sur l'ordinateur, anglais seulement pour l'instant, modèle de 700 Mo à télécharger. Safari : service d'Apple.",
+    micBrowserPopupPoint4: "La langue vient du réglage « Langue de la transcription ». Sur « Détection automatique », la langue du navigateur est utilisée.",
+    micBrowserPopupPoint5: "Ouvre ComfyUI par 127.0.0.1 ou localhost : une adresse distante demande HTTPS. Si le navigateur refuse, le panneau garde l'enregistrement normal (Whisper ou Parakeet).",
+    browserSpeechListening: "Écoute du micro (navigateur)…",
+    browserSpeechDenied: "Micro refusé, ou reconnaissance vocale bloquée par le navigateur.",
+    browserSpeechNoMic: "Aucun micro trouvé.",
+    browserSpeechNetwork: "La reconnaissance du navigateur a échoué : service en ligne injoignable ou modèle local absent.",
+    browserSpeechLanguage: "Langue non prise en charge par la reconnaissance du navigateur.",
+    browserSpeechError: "Reconnaissance du navigateur impossible : {0}",
+    browserSpeechUnsupported: "Ce navigateur ne propose pas la reconnaissance vocale : l'enregistrement normal est utilisé.",
     sttFr: "Français",
     sttEn: "Anglais",
     sttAuto: "Détection automatique",
@@ -588,6 +606,24 @@ const I18N = {
     whisperParakeet: "NVIDIA Parakeet TDT 0.6B v3 (~2.5 GB)",
     parakeetLibOk: "transformers {0}",
     parakeetLibMissing: "transformers is not installed in ComfyUI's Python",
+    micBrowser: "Microphone: browser speech recognition",
+    micBrowserHint: "Checked: the 🎙 button uses the browser speech recognition instead of Whisper. Only the microphone is affected.",
+    micBrowserAvailable: "Available in this browser.",
+    micBrowserUnavailable: "Not available in this browser: the 🎙 button keeps Whisper or Parakeet.",
+    micBrowserInfoBtn: "Limits and hints",
+    micBrowserPopupTitle: "Browser microphone: limits and hints",
+    micBrowserPopupPoint1: "Only the 🎙 button changes: it uses the browser speech recognition. Sounds from videos and graph media (Fantastic, Tchat Comfy Input) still go through Whisper or Parakeet.",
+    micBrowserPopupPoint2: "The text arrives while you speak. The microphone level and the silence stop do not work in this mode.",
+    micBrowserPopupPoint3: "Edge: Microsoft service, online by default (the sound goes to Microsoft). Chrome: Google service, online by default. Firefox 160 and later: on the computer, 40 languages, to turn on in Settings → AI Controls. Brave 1.100 and later: on the computer, English only for now, 700 MB model to download. Safari: Apple service.",
+    micBrowserPopupPoint4: "The language comes from the 'Transcription language' setting. On 'Auto-detect', the browser language is used.",
+    micBrowserPopupPoint5: "Open ComfyUI from 127.0.0.1 or localhost: a remote address needs HTTPS. If the browser refuses, the panel keeps the normal recording (Whisper or Parakeet).",
+    browserSpeechListening: "Listening to the microphone (browser)…",
+    browserSpeechDenied: "Microphone denied, or speech recognition blocked by the browser.",
+    browserSpeechNoMic: "No microphone found.",
+    browserSpeechNetwork: "Browser recognition failed: online service unreachable or local model missing.",
+    browserSpeechLanguage: "Language not supported by the browser recognition.",
+    browserSpeechError: "Browser recognition failed: {0}",
+    browserSpeechUnsupported: "This browser does not offer speech recognition: the normal recording is used.",
     sttFr: "French",
     sttEn: "English",
     sttAuto: "Auto-detect",
@@ -840,6 +876,8 @@ const state = {
   prompts: {},
   recording: false,
   recorder: null,
+  recognition: null,
+  recFinalText: "",
   recStream: null,
   recChunks: [],
   recTimer: null,
@@ -1028,6 +1066,19 @@ function buildPanel() {
         </div>
       </div>
     </div>
+    <div id="tchat_comfy-mic-browser-popup" class="tchat_comfy-popup tchat_comfy-hidden">
+      <div class="tchat_comfy-popup-card">
+        <div class="tchat_comfy-popup-title" data-i18n="micBrowserPopupTitle">Micro du navigateur : limites et indications</div>
+        <div class="tchat_comfy-popup-text" data-i18n="micBrowserPopupPoint1"></div>
+        <div class="tchat_comfy-popup-text" data-i18n="micBrowserPopupPoint2"></div>
+        <div class="tchat_comfy-popup-text" data-i18n="micBrowserPopupPoint3"></div>
+        <div class="tchat_comfy-popup-text" data-i18n="micBrowserPopupPoint4"></div>
+        <div class="tchat_comfy-popup-text" data-i18n="micBrowserPopupPoint5"></div>
+        <div class="tchat_comfy-settings-actions">
+          <button type="button" class="tchat_comfy-btn" id="tchat_comfy-mic-browser-popup-close" data-i18n="close">Fermer</button>
+        </div>
+      </div>
+    </div>
     <div id="tchat_comfy-server-log-popup" class="tchat_comfy-popup tchat_comfy-hidden">
       <div class="tchat_comfy-popup-card tchat_comfy-log-card">
         <div class="tchat_comfy-popup-title" data-i18n="serverLogHeader">Terminal du serveur</div>
@@ -1172,6 +1223,18 @@ function buildPanel() {
       <div class="tchat_comfy-cfg-hint" id="tchat_comfy-whisper-info"></div>
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-whisper-open" data-i18n="openWhisperFolder">📂 Ouvrir le dossier du modèle</button>
+      </div>
+      <label class="tchat_comfy-check">
+        <input id="tchat_comfy-cfg-mic-browser" type="checkbox">
+        <span data-i18n="micBrowser">Micro : reconnaissance vocale du navigateur</span>
+      </label>
+      <div class="tchat_comfy-cfg-hint">
+        <span data-i18n="micBrowserHint">Coché : le bouton 🎙 utilise la reconnaissance vocale du navigateur au lieu de Whisper. Seul le micro est concerné.</span>
+        <span id="tchat_comfy-mic-browser-avail" class="tchat_comfy-hidden" data-i18n="micBrowserAvailable">Disponible dans ce navigateur.</span>
+        <span id="tchat_comfy-mic-browser-unavailable" class="tchat_comfy-hidden" data-i18n="micBrowserUnavailable">Indisponible dans ce navigateur : le bouton 🎙 garde Whisper ou Parakeet.</span>
+      </div>
+      <div class="tchat_comfy-settings-actions">
+        <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-mic-browser-info" data-i18n="micBrowserInfoBtn">Limites et indications</button>
       </div>
       <div class="tchat_comfy-settings-actions tchat_comfy-settings-footer">
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-cfg-save" data-i18n="save">Enregistrer</button>
@@ -1619,6 +1682,22 @@ function bindEvents() {
   document.getElementById("tchat_comfy-cfg-whisper-open")?.addEventListener("click", () => {
     void openWhisperFolder();
   });
+  const micBrowserPopup = document.getElementById("tchat_comfy-mic-browser-popup");
+  document.getElementById("tchat_comfy-cfg-mic-browser")?.addEventListener("change", (event) => {
+    if (event.target.checked) micBrowserPopup?.classList.remove("tchat_comfy-hidden");
+  });
+  document.getElementById("tchat_comfy-cfg-mic-browser-info")?.addEventListener("click", () => {
+    micBrowserPopup?.classList.remove("tchat_comfy-hidden");
+  });
+  document.getElementById("tchat_comfy-mic-browser-popup-close")?.addEventListener("click", () => {
+    micBrowserPopup?.classList.add("tchat_comfy-hidden");
+  });
+  micBrowserPopup?.addEventListener("click", (event) => {
+    if (event.target === micBrowserPopup) micBrowserPopup.classList.add("tchat_comfy-hidden");
+  });
+  const micBrowserSupported = Boolean(browserSpeechCtor());
+  document.getElementById("tchat_comfy-mic-browser-avail")?.classList.toggle("tchat_comfy-hidden", !micBrowserSupported);
+  document.getElementById("tchat_comfy-mic-browser-unavailable")?.classList.toggle("tchat_comfy-hidden", micBrowserSupported);
   const fantasticPopup = document.getElementById("tchat_comfy-fantastic-popup");
   document.getElementById("tchat_comfy-fantastic-repo")?.addEventListener("click", () => {
     fantasticPopup?.classList.remove("tchat_comfy-hidden");
@@ -2058,6 +2137,7 @@ function fillSettings() {
   document.getElementById("tchat_comfy-cfg-ui-lang").value = state.config.language === "en" ? "en" : "fr";
   document.getElementById("tchat_comfy-cfg-whisper").value = state.config.transcribe_model;
   document.getElementById("tchat_comfy-cfg-language").value = state.config.transcribe_language;
+  document.getElementById("tchat_comfy-cfg-mic-browser").checked = state.config.mic_browser === true;
 }
 
 function renderPromptOptions() {
@@ -2316,6 +2396,7 @@ async function saveSettings() {
     omni_model: document.getElementById("tchat_comfy-cfg-omni").value || "",
     transcribe_model: document.getElementById("tchat_comfy-cfg-whisper").value,
     transcribe_language: document.getElementById("tchat_comfy-cfg-language").value,
+    mic_browser: document.getElementById("tchat_comfy-cfg-mic-browser").checked,
   };
   if (await saveConfig(patch)) {
     state.els.settings.classList.add("tchat_comfy-hidden");
@@ -4903,10 +4984,101 @@ function startSilenceWatch(stream, thresholdDb, onSilence, onLevel) {
   };
 }
 
+function browserSpeechCtor() {
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function browserSpeechLanguage() {
+  const map = { fr: "fr-FR", en: "en-US", es: "es-ES", de: "de-DE", it: "it-IT" };
+  const code = state.config?.transcribe_language;
+  if (code && map[code]) return map[code];
+  return navigator.language || "fr-FR";
+}
+
+function browserSpeechErrorKey(code) {
+  if (code === "not-allowed" || code === "service-not-allowed") return "browserSpeechDenied";
+  if (code === "audio-capture") return "browserSpeechNoMic";
+  if (code === "network") return "browserSpeechNetwork";
+  if (code === "language-not-supported") return "browserSpeechLanguage";
+  return "browserSpeechError";
+}
+
+function startBrowserSpeech() {
+  const Ctor = browserSpeechCtor();
+  if (!Ctor) return false;
+  const recognition = new Ctor();
+  let recognitionError = "";
+  recognition.lang = browserSpeechLanguage();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onerror = (event) => {
+    recognitionError = event?.error || "unknown";
+  };
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const result = event.results[i];
+      const piece = String(result[0]?.transcript || "").trim();
+      if (!piece) continue;
+      if (result.isFinal) state.recFinalText = `${state.recFinalText} ${piece}`.trim();
+      else interim = `${interim} ${piece}`.trim();
+    }
+    if (interim) setStatus(`${t("browserSpeechListening")} ${interim}`);
+  };
+  recognition.onend = () => {
+    if (state.recognition !== recognition) return;
+    state.recognition = null;
+    clearInterval(state.recTimer);
+    state.recording = false;
+    state.els.mic.classList.remove("tchat_comfy-active");
+    state.els.recTime.textContent = "";
+    const text = state.recFinalText.replace(/\s+/g, " ").trim();
+    state.recFinalText = "";
+    if (!text) {
+      if (recognitionError && recognitionError !== "no-speech" && recognitionError !== "aborted") {
+        toast("error", t(browserSpeechErrorKey(recognitionError), recognitionError));
+        setStatus(t("transcriptionFailed"));
+      } else {
+        setStatus(t("nothingTranscribed"));
+      }
+      return;
+    }
+    void applyTranscription(text);
+  };
+  state.recognition = recognition;
+  state.recFinalText = "";
+  try {
+    recognition.start();
+  } catch (error) {
+    state.recognition = null;
+    toast("error", t("browserSpeechError", error.message || error));
+    return false;
+  }
+  state.recording = true;
+  state.recStart = Date.now();
+  state.els.mic.classList.add("tchat_comfy-active");
+  state.els.recTime.textContent = "● 00:00";
+  clearInterval(state.recTimer);
+  state.recTimer = setInterval(() => {
+    const seconds = Math.floor((Date.now() - state.recStart) / 1000);
+    state.els.recTime.textContent = `● ${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }, 200);
+  setStatus(t("browserSpeechListening"));
+  return true;
+}
+
 async function toggleRecording() {
   if (state.recording) {
+    if (state.recognition) {
+      state.recognition.stop();
+      return;
+    }
     state.recorder?.stop();
     return;
+  }
+  if (state.config?.mic_browser === true) {
+    if (startBrowserSpeech()) return;
+    if (!browserSpeechCtor()) toast("warning", t("browserSpeechUnsupported"));
   }
   try {
     state.recStream = await navigator.mediaDevices.getUserMedia({
@@ -4969,6 +5141,17 @@ async function toggleRecording() {
   setStatus(t("recordingStatus"));
 }
 
+async function applyTranscription(text) {
+  const input = state.els.input;
+  input.value = input.value ? `${input.value} ${text}` : text;
+  autoGrowInput();
+  input.focus();
+  setStatus(t("transcriptionAdded"));
+  if (state.config?.auto_send_audio !== false && !state.busy) {
+    await sendMessage();
+  }
+}
+
 async function transcribeBlob(blob) {
   setStatus(t("transcribingStatus"));
   try {
@@ -4991,14 +5174,7 @@ async function transcribeBlob(blob) {
       setStatus(t("nothingTranscribed"));
       return;
     }
-    const input = state.els.input;
-    input.value = input.value ? `${input.value} ${text}` : text;
-    autoGrowInput();
-    input.focus();
-    setStatus(t("transcriptionAdded"));
-    if (state.config?.auto_send_audio !== false && !state.busy) {
-      await sendMessage();
-    }
+    await applyTranscription(text);
   } catch (error) {
     toast("error", t("transcribeFailedToast", error.message || error));
     setStatus(t("transcriptionFailed"));
