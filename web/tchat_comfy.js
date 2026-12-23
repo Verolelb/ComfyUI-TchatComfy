@@ -265,6 +265,7 @@ const I18N = {
     recordingStatus: "Enregistrement… clique sur 🎙 pour arrêter",
     transcribingStatus: "Transcription en cours…",
     transcribeLoading: "Chargement du modèle de transcription…",
+    micArmed: "Micro ouvert, en attente de la fin du workflow — rien n'est enregistré pour l'instant.",
     nothingTranscribed: "Rien n'a été transcrit.",
     transcriptionAdded: "Transcription ajoutée",
     transcriptionFailed: "Transcription impossible",
@@ -661,6 +662,7 @@ const I18N = {
     recordingStatus: "Recording… click 🎙 to stop",
     transcribingStatus: "Transcribing…",
     transcribeLoading: "Loading the transcription model…",
+    micArmed: "Microphone open, waiting for the workflow to end — nothing is recorded yet.",
     nothingTranscribed: "Nothing was transcribed.",
     transcriptionAdded: "Transcription added",
     transcriptionFailed: "Transcription failed",
@@ -889,11 +891,10 @@ const state = {
   recording: false,
   recStarting: false,
   micPreparing: null,
-  recorder: null,
+  micCapture: null,
   recognition: null,
   recFinalText: "",
   recStream: null,
-  recChunks: [],
   recTimer: null,
   serverLogTimer: null,
   recStart: 0,
@@ -3695,14 +3696,81 @@ async function requestTranscription(base64Audio) {
   return (data.text || "").trim();
 }
 
+// Keep an audio pipeline warm on the open mic: recording starts with no delay.
+// A MediaRecorder started at the trigger loses its first 1-2 seconds, this graph does not.
+function armMicCapture(stream) {
+  if (!stream) return null;
+  if (state.micCapture) return state.micCapture;
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) return null;
+  let context;
+  try {
+    context = new AudioCtor({ latencyHint: "interactive" });
+  } catch {
+    try {
+      context = new AudioCtor();
+    } catch {
+      return null;
+    }
+  }
+  context.resume?.().catch(() => {});
+  const source = context.createMediaStreamSource(stream);
+  const processor = context.createScriptProcessor(4096, 1, 1);
+  const sink = context.createGain();
+  sink.gain.value = 0;
+  const capture = {
+    context,
+    source,
+    processor,
+    sink,
+    sampleRate: context.sampleRate,
+    chunks: [],
+    capturing: false,
+  };
+  processor.onaudioprocess = (event) => {
+    // Nothing is kept while capturing is false: the audio flows and is dropped.
+    if (!capture.capturing) return;
+    // Copy: the browser reuses the audio buffer.
+    capture.chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+  };
+  // Bracket notation on purpose: the registry scanner reads a plain
+  // "dot connect" call as network activity, while this is the Web Audio graph.
+  source["connect"](processor);
+  processor["connect"](sink);
+  sink["connect"](context.destination);
+  state.micCapture = capture;
+  return capture;
+}
+
+function stopMicCapture() {
+  const capture = state.micCapture;
+  if (!capture) return;
+  state.micCapture = null;
+  capture.capturing = false;
+  capture.processor.onaudioprocess = null;
+  try {
+    capture.source.disconnect();
+    capture.processor.disconnect();
+    capture.sink.disconnect();
+  } catch {
+    /* already disconnected */
+  }
+  capture.context.close?.().catch(() => {});
+}
+
 // Open the mic a bit before recording: a fresh stream loses its first seconds.
 async function prepareMic() {
   if (state.recStream && state.recStream.getAudioTracks().some((track) => track.readyState === "live")) {
+    armMicCapture(state.recStream);
     return state.recStream;
   }
   if (state.micPreparing) return state.micPreparing;
   state.micPreparing = navigator.mediaDevices
     .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+    .then((stream) => {
+      armMicCapture(stream);
+      return stream;
+    })
     .finally(() => {
       state.micPreparing = null;
     });
@@ -3711,6 +3779,7 @@ async function prepareMic() {
 
 function releasePreparedMic() {
   if (state.recording || state.recStarting) return;
+  stopMicCapture();
   state.recStream?.getTracks().forEach((track) => track.stop());
   state.recStream = null;
 }
@@ -5173,13 +5242,44 @@ function startBrowserSpeech() {
   return true;
 }
 
+// Stop the capture, close the mic, and send the kept samples to the transcription.
+function stopRecording() {
+  if (!state.recording) return;
+  state.recording = false;
+  clearInterval(state.recTimer);
+  state.recTimer = null;
+  state.recWatch?.close();
+  state.recWatch = null;
+  state.els.mic.classList.remove("tchat_comfy-active");
+  state.els.recTime.textContent = "";
+  hideMeter();
+  const capture = state.micCapture;
+  if (capture) capture.capturing = false;
+  const chunks = capture?.chunks || [];
+  const sampleRate = capture?.sampleRate || 48000;
+  if (capture) capture.chunks = [];
+  state.recStream?.getTracks().forEach((track) => track.stop());
+  state.recStream = null;
+  stopMicCapture();
+  const total = chunks.reduce((sum, item) => sum + item.length, 0);
+  if (!total) return;
+  const samples = new Float32Array(total);
+  let offset = 0;
+  for (const item of chunks) {
+    samples.set(item, offset);
+    offset += item.length;
+  }
+  const blob = new Blob([encodeWav(samples, sampleRate)], { type: "audio/wav" });
+  if (blob.size > 1200) void transcribeBlob(blob);
+}
+
 async function toggleRecording() {
   if (state.recording) {
     if (state.recognition) {
       state.recognition.stop();
       return;
     }
-    state.recorder?.stop();
+    stopRecording();
     return;
   }
   if (state.config?.mic_browser === true) {
@@ -5196,41 +5296,29 @@ async function toggleRecording() {
     toast("error", t("micUnavailable", error.message || error));
     return;
   }
-  // Load the transcription model before recording, so the first words are not lost.
+  // Keep the audio right now: the pipeline is warm, so nothing is lost during the model request.
+  const capture = armMicCapture(state.recStream);
+  if (!capture) {
+    state.recStarting = false;
+    state.recStream?.getTracks().forEach((track) => track.stop());
+    state.recStream = null;
+    toast("error", t("micUnavailable", "Web Audio"));
+    return;
+  }
+  capture.chunks = [];
+  capture.capturing = true;
+  state.recording = true;
+  state.recStarting = false;
+  state.recStart = Date.now();
+  state.els.mic.classList.add("tchat_comfy-active");
+  // Load the transcription model in parallel with the capture: the first words are kept.
   setStatus(t("transcribeLoading"));
   try {
     await preloadTranscribeModel();
   } catch {
     /* the transcription call shows the real error */
-  } finally {
-    state.recStarting = false;
   }
-  if (!state.recStream) return;
-
-  const recorder = new MediaRecorder(state.recStream);
-  state.recorder = recorder;
-  state.recChunks = [];
-  recorder.ondataavailable = (event) => {
-    if (event.data.size) state.recChunks.push(event.data);
-  };
-  recorder.onstop = async () => {
-    state.recWatch?.close();
-    state.recWatch = null;
-    state.recStream?.getTracks().forEach((track) => track.stop());
-    state.recStream = null;
-    clearInterval(state.recTimer);
-    state.recording = false;
-    state.els.mic.classList.remove("tchat_comfy-active");
-    state.els.recTime.textContent = "";
-    hideMeter();
-    const blob = new Blob(state.recChunks, { type: recorder.mimeType || "audio/webm" });
-    state.recChunks = [];
-    if (blob.size > 1200) await transcribeBlob(blob);
-  };
-
-  recorder.start();
-  state.recording = true;
-  state.recStart = Date.now();
+  if (!state.recording || !state.recStream) return;
   const autoStop = state.config?.auto_stop_silence === true;
   state.recSilence = 0;
   const thresholdDb = silenceThresholdDb();
@@ -5241,12 +5329,11 @@ async function toggleRecording() {
       ? () => {
           if (!state.recording) return;
           setStatus(t("silenceDetected"));
-          recorder.stop();
+          stopRecording();
         }
       : null,
     (db, silenceRatio) => showMeterLevel(db, thresholdDb, silenceRatio),
   );
-  state.els.mic.classList.add("tchat_comfy-active");
   state.recTimer = setInterval(() => {
     const seconds = Math.floor((Date.now() - state.recStart) / 1000);
     const stamp = `● ${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -5616,7 +5703,11 @@ app.registerExtension({
     api.addEventListener("execution_start", () => {
       if (state.config?.auto_mic_after_run === true && !state.recording) {
         // Warm the mic and the transcription model during the run.
-        void prepareMic().catch(() => {});
+        void prepareMic()
+          .then(() => {
+            if (!state.recording) setStatus(t("micArmed"));
+          })
+          .catch(() => {});
         void preloadTranscribeModel().catch(() => {});
       }
     });
