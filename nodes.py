@@ -120,7 +120,9 @@ class TchatComfyInput(io.ComfyNode):
                     ),
                 ),
             ],
-            outputs=[],
+            outputs=[
+                io.Int.Output(display_name="h3_duration"),
+            ],
         )
 
     @classmethod
@@ -177,7 +179,7 @@ class TchatComfyInput(io.ComfyNode):
             capture_tchat_input_bundle(bundle)
         except Exception:  # noqa: BLE001 - never break the workflow run
             pass
-        return io.NodeOutput()
+        return io.NodeOutput(int(h3_duration) if h3_duration is not None else 6)
 
 
 class TchatComfyMusicPrompt(io.ComfyNode):
