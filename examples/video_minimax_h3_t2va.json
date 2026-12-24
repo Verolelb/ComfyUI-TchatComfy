@@ -24,7 +24,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "## Tchat Comfy - MiniMax H3 (Texte vers video)\n\n**Profil du tchat : Video T2VA**\n\n1. Chargez une image dans **Load Image** (ou gardez `example.png`).\n2. Le graphe envoie cette image au tchat par le noeud **Tchat Comfy Input**. Cochez **Utiliser la node d'entrée de Tchat Comfy** dans le panneau (une fois).\n3. Ecrivez votre demande dans le tchat et cliquez sur **Envoyer**.\n4. Le tchat remplit **Tchat Comfy Prompt** avec un prompt H3 au format du guide.\n\n**Duree de la video**\n- Réglez la durée (4 à 15 s) dans le champ **Durée (s)** du tchat (ou l'option **Durée vidéo H3** de ⚙) : la sortie `duration` du noeud **Tchat Comfy Prompt** alimente le noeud **Longueur (images)**.\n- Le noeud **Longueur (images)** calcule le nombre d'images a 24 images/s.\n- Le prompt du tchat utilise la duree du panneau pour ecrire la timeline.\n\n**Reglages**\n- Taille : 1344 x 768 dans le noeud H3.\n- Echantillonnage de base : 20 pas, simple, res_multistep.\n- Pour aller plus vite : ajoutez le LoRA turbo `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`\n  entre **UNETLoader** et les noeuds **Basic Guider** / **Basic Scheduler**, puis baissez les pas (4 a 8).\n- La video et le son sont ecrits dans `output/video`.\n\n**Modeles attendus**\n- `minimax_h3_fl2va_pruned_int8_convrot.safetensors` (diffusion_models)\n- `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (text_encoders, type `minimax`)\n- `minimax_h3_video_vae_fp16.safetensors` et `minimax_h3_audio_vae_fp32.safetensors` (vae)"
+    "## Tchat Comfy - MiniMax H3 (Texte vers vidéo)\n\n**Profil du tchat : Vidéo T2VA**\n\n1. Écrivez votre demande dans le tchat, par exemple : `un cerf qui traverse une clairière enneigée au lever du soleil`.\n2. Cliquez sur **Envoyer** (ou **⚡ Run**) : le tchat remplit le noeud **Tchat Comfy Prompt** avec un prompt H3 au format du guide.\n3. Le noeud **Tchat Comfy Prompt** donne le prompt au noeud H3 et la durée au noeud **Longueur (images)**.\n4. Pour envoyer une image au tchat, branchez **Load Image** sur le noeud **Tchat Comfy Input** et cochez **Utiliser la node d'entrée de Tchat Comfy** dans le panneau (une fois).\n\n**Durée de la vidéo**\n- Réglez la durée (4 à 15 s) dans le champ **Durée (s)** du tchat (ou dans l'option **Durée vidéo H3** de ⚙) : la sortie `duration` du noeud **Tchat Comfy Prompt** alimente le noeud **Longueur (images)**.\n- Le noeud **Longueur (images)** calcule le nombre d'images à 24 images/s.\n- Le prompt du tchat utilise la durée du panneau pour écrire la timeline.\n\n**Réglages**\n- Taille : 1344 x 768 dans le noeud H3.\n- Échantillonnage de base : 20 pas, simple, res_multistep.\n- Pour aller plus vite : ajoutez le LoRA turbo `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`\n  entre **UNETLoader** et les noeuds **Basic Guider** / **Basic Scheduler**, puis baissez les pas (4 à 8).\n- La vidéo et le son sont écrits dans `output/video`.\n\n**Modèles attendus**\n- `minimax_h3_fl2va_pruned_int8_convrot.safetensors` (diffusion_models)\n- `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (text_encoders, type `minimax`)\n- `minimax_h3_video_vae_fp16.safetensors` et `minimax_h3_audio_vae_fp32.safetensors` (vae)"
    ],
    "title": "Mode d'emploi",
    "color": "#432",
@@ -987,7 +987,7 @@
     "Node name for S&R": "TchatComfyInput"
    },
    "widgets_values": [],
-   "title": "Duree envoyee au tchat",
+   "title": "Media envoye au tchat",
    "color": "#234",
    "bgcolor": "#346"
   }
@@ -1158,10 +1158,10 @@
  "config": {},
  "extra": {
   "ds": {
-   "scale": 0.75,
+   "scale": 0.401,
    "offset": [
-    0,
-    0
+    289.4,
+    214.6
    ]
   }
  },

@@ -1,27 +1,40 @@
 # ComfyUI-TchatComfy
 
 [![☕ Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-PayPal-ffdd00?logo=paypal&logoColor=003087)](https://paypal.me/NicolasDEROUSSEAUX)
+[![Licence : GPL v3](https://img.shields.io/badge/Licence-GPLv3-blue.svg)](LICENSE)
 
 [English](README.md) · **Français**
 
 Un tchat directement dans ComfyUI : il parle à n'importe quel serveur local compatible OpenAI (LM Studio, Ollama, llama.cpp), accepte le texte, la voix, les images et les documents, compte les tokens de toute la conversation, et pousse le prompt dans une node qui lance le workflow.
 
+## Captures d'écran
+
+Panneau ouvert sur ComfyUI avec le profil Musique : le champ **Durée (s)** est à côté du style, et la réponse part dans le workflow.
+
+![Panneau Tchat Comfy sur ComfyUI, profil Musique](docs/screenshots/panel-chat.png)
+
+L'exemple Musique (ACE Music V1 Flash + YuE2) : la node **Tchat Comfy Music Prompt** envoie la caption, les paroles et la durée aux nodes ACE.
+
+![Exemple de workflow ACE Music](docs/screenshots/workflow-music.png)
+
 ## Sommaire
 
+- [Captures d'écran](#captures-décran)
 - [Fonctionnalités](#fonctionnalités)
 - [Prérequis](#prérequis)
 - [Installation](#installation)
 - [Premier démarrage](#premier-démarrage)
 - [Démarrage rapide](#démarrage-rapide)
 - [Serveur de modèles](#serveur-de-modèles)
+- [Contexte et mémoire](#contexte-et-mémoire)
 - [Le panneau](#le-panneau)
 - [Profils de réponse](#profils-de-réponse)
 - [Fantastic Loader](#fantastic-loader)
+- [Node d'entrée Tchat Comfy](#node-dentrée-tchat-comfy)
 - [Exemples de workflows](#exemples-de-workflows)
 - [Images : fond et taille](#images--fond-et-taille)
 - [Audio et détection de silence](#audio-et-détection-de-silence)
 - [Compteur de tokens](#compteur-de-tokens)
-- [Contexte et mémoire](#contexte-et-mémoire)
 - [Déchargement du modèle](#déchargement-du-modèle)
 - [Réglages](#réglages)
 - [Node et workflow](#node-et-workflow)
@@ -48,7 +61,7 @@ Un tchat directement dans ComfyUI : il parle à n'importe quel serveur local com
 - Bouton ⏹ pour arrêter la réponse en cours ou le workflow lancé.
 - Bouton ⏏ pour **décharger le modèle** de la mémoire, quel que soit le serveur, avec une option de déchargement automatique après chaque réponse.
 - Node **Tchat Comfy Prompt** : reçoit le prompt du chat et le sort en `STRING`. Sa sortie `duration` (`INT`) donne l'option **Durée vidéo H3** au graphe.
-- Node **Tchat Comfy Music Prompt** : reçoit la caption et les paroles du chat (profil Musique) et les sort en deux `STRING`, `caption` et `lyrics`.
+- Node **Tchat Comfy Music Prompt** : reçoit la caption, les paroles et la durée du chat (profil Musique) et les sort en `caption` (`STRING`), `lyrics` (`STRING`) et `duration` (`FLOAT`).
 - Bouton `⚡ Run` : écrit le prompt dans la node puis lance le workflow, comme le bouton Run de ComfyUI.
 - Bouton `Start Server` en haut du panneau : démarre le `.bat` du serveur de modèles réglé dans ⚙, puis recharge la liste des modèles. Quand le serveur répond, le bouton devient vert et affiche **Serveur allumé**. Si tu envoies un message alors que le serveur n'est pas démarré, une alerte te dit de cliquer dessus.
 - Écran **Premiers pas** pour installer llama.cpp PrismML, choisir et télécharger un modèle (Bonsai, Gemma 4 ou dépôt Hugging Face), avec barre de progression verte, file d'attente et sous-dossier par modèle.
@@ -57,7 +70,7 @@ Un tchat directement dans ComfyUI : il parle à n'importe quel serveur local com
 
 ## Prérequis
 
-- ComfyUI (testé avec la version 0.45).
+- ComfyUI (testé avec les versions 0.45 et 0.50).
 - Le routeur llama.cpp de ce projet (lancé par `Start Server`), ou n'importe quel serveur local compatible OpenAI avec au moins un modèle de chat :
 
 | Serveur | Adresse par défaut | Mise en route |
@@ -219,7 +232,7 @@ Les entrées s'ajoutent avec le bouton `+` de chaque groupe, comme sur MiniMax H
 
 ## Exemples de workflows
 
-Le dossier `examples/` contient cinq workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page).
+Le dossier `examples/` contient cinq workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page) : la vue s'ouvre ajustée à tout le graphe.
 
 | Fichier | Profil du tchat | Ce qu'il fait |
 |---|---|---|
@@ -360,8 +373,9 @@ Une valeur déjà enregistrée n'est jamais écrasée : venant d'une version ant
 
 ## Node et workflow
 
-- La node **Tchat Comfy Prompt** (catégorie `Tchat Comfy`) expose une entrée `prompt` multiligne et une sortie `STRING` nommée `prompt`.
-- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne `caption` et `lyrics`, une entrée `duration` (10 à 600 s), et trois sorties du même nom (`STRING`, `STRING`, `FLOAT`), pour le workflow ACE Music V1 Flash + YuE2.
+- La node **Tchat Comfy Prompt** (catégorie `Tchat Comfy`) expose une entrée `prompt` multiligne et deux sorties : `prompt` (`STRING`) et `duration` (`INT`, l'option **Durée vidéo H3** du panneau, de 4 à 15 s).
+- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne `caption` et `lyrics`, une entrée `duration` (10 à 600 s), et trois sorties : `caption` (`STRING`), `lyrics` (`STRING`) et `duration` (`FLOAT`), pour le workflow ACE Music V1 Flash + YuE2.
+- La node **Tchat Comfy Input** (catégorie `Tchat Comfy`) porte les médias du graphe vers le chat : entrées `images`, `videos`, `video_audios` et `audios`, ajoutées avec le bouton `+` de chaque groupe ; aucune sortie.
 - `⚡ Run` écrit le prompt dans la node (ou la caption et les paroles dans la node Musique avec le profil Musique), puis met le workflow en file comme le bouton Run de ComfyUI.
 - Avec le lancement automatique, la même chose se produit dès la fin du streaming, sans clic.
 - `⏹` coupe la génération en cours ; utilisé alors que rien n'est en génération, il interrompt le workflow en train de tourner.

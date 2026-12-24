@@ -1,29 +1,40 @@
-WIP.
-
 # ComfyUI-TchatComfy
 
 [![☕ Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-PayPal-ffdd00?logo=paypal&logoColor=003087)](https://paypal.me/NicolasDEROUSSEAUX)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 [Français](README.fr.md) · **English**
 
 A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible server (LM Studio, Ollama, llama.cpp), accepts text, voice, images and documents, counts the tokens of the whole conversation, and pushes the prompt into a node that runs the workflow.
 
+## Screenshots
+
+Chat panel open on ComfyUI with the Music profile: the **Duration (s)** field sits next to the style, and the answer goes into the workflow.
+
+![Tchat Comfy panel over ComfyUI with the Music profile](docs/screenshots/panel-chat.png)
+
+The ACE Music example workflow: **Tchat Comfy Music Prompt** sends the caption, the lyrics and the duration to the ACE nodes.
+
+![ACE Music example workflow](docs/screenshots/workflow-music.png)
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [First start](#first-start)
 - [Quick start](#quick-start)
 - [Model server](#model-server)
+- [Context and memory](#context-and-memory)
 - [The panel](#the-panel)
 - [Answer profiles](#answer-profiles)
 - [Fantastic Loader](#fantastic-loader)
+- [Tchat Comfy Input node](#tchat-comfy-input-node)
 - [Example workflows](#example-workflows)
 - [Images: background and size](#images-background-and-size)
 - [Audio and silence detection](#audio-and-silence-detection)
 - [Token counter](#token-counter)
-- [Context and memory](#context-and-memory)
 - [Unloading the model](#unloading-the-model)
 - [Settings](#settings)
 - [Node and workflow](#node-and-workflow)
@@ -50,7 +61,7 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 - ⏹ button to stop the running answer or the workflow it started.
 - ⏏ button to **unload the model** from memory, whatever the server, with an option to unload it automatically after every answer.
 - **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`. Its `duration` (`INT`) output gives the **H3 video duration** option to the graph.
-- **Tchat Comfy Music Prompt** node: receives the song caption and lyrics from the chat (Music profile) and outputs them as two `STRING`s, `caption` and `lyrics`.
+- **Tchat Comfy Music Prompt** node: receives the song caption, the lyrics and the duration from the chat (Music profile) and outputs them as `caption` (`STRING`), `lyrics` (`STRING`) and `duration` (`FLOAT`).
 - `⚡ Run` button: writes the prompt into the node, then runs the workflow, exactly like ComfyUI's Run button.
 - `Start Server` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list. When the server answers, the button turns green and shows **Server running**. If you send a message while the server is not started, an alert tells you to click it.
 - **First steps** screen to install llama.cpp PrismML, pick and download a model (Bonsai, Gemma 4 or a Hugging Face repository), with a green progress bar, a download queue and one subfolder per model.
@@ -59,7 +70,7 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 
 ## Requirements
 
-- ComfyUI (tested with version 0.45).
+- ComfyUI (tested with versions 0.45 and 0.50).
 - This project's llama.cpp router (started by `Start Server`), or any local OpenAI-compatible server with at least one chat model:
 
 | Server | Default address | How to start it |
@@ -221,7 +232,7 @@ Inputs are added with the `+` button of each group, like on MiniMax H3 Reference
 
 ## Example workflows
 
-The `examples/` folder holds five ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page).
+The `examples/` folder holds five ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page): the view opens fitted to the whole graph.
 
 | File | Chat profile | What it does |
 |---|---|---|
@@ -362,8 +373,9 @@ A value that is already saved is never overwritten: coming from an earlier versi
 
 ## Node and workflow
 
-- The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and a `STRING` output named `prompt`.
-- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs `caption` and `lyrics`, a `duration` input (10 to 600 s), and three outputs of the same name (`STRING`, `STRING`, `FLOAT`), for the ACE Music V1 Flash + YuE2 workflow.
+- The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and two outputs: `prompt` (`STRING`) and `duration` (`INT`, the **H3 video duration** set in the panel, 4 to 15 s).
+- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs `caption` and `lyrics`, a `duration` input (10 to 600 s), and three outputs: `caption` (`STRING`), `lyrics` (`STRING`) and `duration` (`FLOAT`), for the ACE Music V1 Flash + YuE2 workflow.
+- The **Tchat Comfy Input** node (category `Tchat Comfy`) carries the graph media to the chat: `images`, `videos`, `video_audios` and `audios` inputs, added with the `+` button of each group; no output.
 - `⚡ Run` writes the prompt into the node (or the caption and lyrics into the Music node with the Music profile), then queues the workflow like ComfyUI's Run button.
 - With automatic run on, the same happens at the end of streaming, without a click.
 - `⏹` stops the current generation; used while nothing is generating, it interrupts the running workflow.
