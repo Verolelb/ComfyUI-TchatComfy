@@ -61,6 +61,11 @@
      "links": [
       1
      ]
+    },
+    {
+     "name": "duration",
+     "type": "INT",
+     "links": []
     }
    ],
    "properties": {
@@ -722,13 +727,7 @@
      "shape": 7
     }
    ],
-   "outputs": [
-    {
-     "name": "h3_duration",
-     "type": "INT",
-     "links": []
-    }
-   ],
+   "outputs": [],
    "properties": {
     "Node name for S&R": "TchatComfyInput"
    },

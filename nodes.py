@@ -12,15 +12,26 @@ class TchatComfyPrompt(io.ComfyNode):
             category="Tchat Comfy",
             description=(
                 "Prompt sent from the Tchat Comfy chat panel. "
-                "The chat's RUN button fills this widget and queues the workflow."
+                "The chat's RUN button fills this widget and queues the workflow. "
+                "The duration output gives the H3 video duration set in the panel."
             ),
             inputs=[io.String.Input("prompt", multiline=True, default="")],
-            outputs=[io.String.Output(display_name="prompt")],
+            outputs=[
+                io.String.Output(display_name="prompt"),
+                io.Int.Output(display_name="duration"),
+            ],
         )
 
     @classmethod
     def execute(cls, prompt) -> io.NodeOutput:
-        return io.NodeOutput(prompt)
+        duration = 6
+        try:
+            from .tchat_comfy_server import current_h3_duration
+
+            duration = current_h3_duration()
+        except Exception:  # noqa: BLE001 - never break the workflow run
+            pass
+        return io.NodeOutput(prompt, duration)
 
 
 def _sorted_group(group):
@@ -60,8 +71,7 @@ class TchatComfyInput(io.ComfyNode):
             category="Tchat Comfy",
             description=(
                 "Reference pictures, videos, video sound and reference sounds for Tchat Comfy. "
-                "When this node runs, the media is sent to the chat so the LLM can analyse it. "
-                "The h3_duration output gives the H3 video duration set in the panel."
+                "When this node runs, the media is sent to the chat so the LLM can analyse it."
             ),
             is_output_node=True,
             inputs=[
@@ -110,9 +120,7 @@ class TchatComfyInput(io.ComfyNode):
                     ),
                 ),
             ],
-            outputs=[
-                io.Int.Output(display_name="h3_duration"),
-            ],
+            outputs=[],
         )
 
     @classmethod
@@ -162,15 +170,13 @@ class TchatComfyInput(io.ComfyNode):
             "video_audios": audio_group(video_audios),
             "audios": audio_group(audios),
         }
-        duration = 6
         try:
-            from .tchat_comfy_server import capture_tchat_input_bundle, current_h3_duration
+            from .tchat_comfy_server import capture_tchat_input_bundle
 
-            duration = current_h3_duration()
             capture_tchat_input_bundle(bundle)
         except Exception:  # noqa: BLE001 - never break the workflow run
             pass
-        return io.NodeOutput(duration)
+        return io.NodeOutput()
 
 
 class TchatComfyMusicPrompt(io.ComfyNode):

@@ -49,7 +49,7 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 - Token counter **cumulative over the whole conversation**, with the prompt / answer breakdown on hover.
 - ⏹ button to stop the running answer or the workflow it started.
 - ⏏ button to **unload the model** from memory, whatever the server, with an option to unload it automatically after every answer.
-- **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`.
+- **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`. Its `duration` (`INT`) output gives the **H3 video duration** option to the graph.
 - **Tchat Comfy Music Prompt** node: receives the song caption and lyrics from the chat (Music profile) and outputs them as two `STRING`s, `caption` and `lyrics`.
 - `⚡ Run` button: writes the prompt into the node, then runs the workflow, exactly like ComfyUI's Run button.
 - `Start Server` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list. When the server answers, the button turns green and shows **Server running**. If you send a message while the server is not started, an alert tells you to click it.
@@ -196,7 +196,7 @@ After each answer of an H3 video profile, the server checks the prompt: required
 
 With the Music profile, the server checks that the `Caption:` and `Lyrics:` blocks are present, the caption is not empty, caption + lyrics stay under 4,096 characters, section tags are present and the chorus is written again each time it returns; points to review appear under the answer. The song duration is sent to the model to size the lyrics. At run time, the panel writes the caption, lyrics and duration into the graph's **Tchat Comfy Music Prompt** node (`caption`, `lyrics`, `duration`). If the answer has no `Caption:` block, the workflow is not launched and a message says so.
 
-When a Music or H3 profile is selected, a **Duration (s)** field appears in the chat next to the style. It is linked to the ⚙ option. For Music, it is also linked to the duration field of the **Tchat Comfy Music Prompt** node: changing one updates the others, and if a link is wired into that field, the source value is read and sent back to the chat after the run. For H3, the **Tchat Comfy Input** node gives the duration to the graph through its `h3_duration` output.
+When a Music or H3 profile is selected, a **Duration (s)** field appears in the chat next to the style. It is linked to the ⚙ option. For Music, it is also linked to the duration field of the **Tchat Comfy Music Prompt** node: changing one updates the others, and if a link is wired into that field, the source value is read and sent back to the chat after the run. For H3, the **Tchat Comfy Prompt** node gives the duration to the graph through its `duration` output.
 
 ## Fantastic Loader
 
@@ -217,7 +217,7 @@ The **Tchat Comfy Input** node (category **Tchat Comfy**) replaces Fantastic to 
 | `video_audios` | sound of the video with the same number, up to 3 |
 | `audios` | standalone reference sounds, up to 3 |
 
-Inputs are added with the `+` button of each group, like on MiniMax H3 Reference to Video. When the node runs, it keeps the media (12 images maximum per message); the next message sends them to the model. If the inputs come from a **Load Image**, **Load Video** or **Load Audio** node, even through intermediate nodes (resize, `Video Trim`, `Get Video Components`…), the panel also reads the graph files at send time, without waiting for a run: changing the video in **Load Video** is enough for the next message to carry the new video and its sound. With the audio/video model (Gemma 4), sounds go as WAV with the video frames; without it, sounds go through transcription (Parakeet by default). The **Use the Tchat Comfy input node** checkbox, below the Fantastic one, turns the sending on (`tchat_input` in `config.json`, off by default). Both checkboxes can stay on together. A loader node (Load Image, Load Video, Load Audio) or the Tchat Comfy Input node in bypass (purple) or mute gives no media: its files are not sent. A bypassed intermediate node (resize, trim…) still passes the media through, as in ComfyUI. The node has no duration field: its `h3_duration` output (`INT`) gives the **H3 video duration** option (the **Duration (s)** field of the chat or ⚙) to the graph. Connect it to the duration input of the H3 nodes.
+Inputs are added with the `+` button of each group, like on MiniMax H3 Reference to Video. When the node runs, it keeps the media (12 images maximum per message); the next message sends them to the model. If the inputs come from a **Load Image**, **Load Video** or **Load Audio** node, even through intermediate nodes (resize, `Video Trim`, `Get Video Components`…), the panel also reads the graph files at send time, without waiting for a run: changing the video in **Load Video** is enough for the next message to carry the new video and its sound. With the audio/video model (Gemma 4), sounds go as WAV with the video frames; without it, sounds go through transcription (Parakeet by default). The **Use the Tchat Comfy input node** checkbox, below the Fantastic one, turns the sending on (`tchat_input` in `config.json`, off by default). Both checkboxes can stay on together. A loader node (Load Image, Load Video, Load Audio) or the Tchat Comfy Input node in bypass (purple) or mute gives no media: its files are not sent. A bypassed intermediate node (resize, trim…) still passes the media through, as in ComfyUI. The node has no duration field or output: the H3 duration comes from the **Tchat Comfy Prompt** node (`duration`).
 
 ## Example workflows
 
@@ -235,7 +235,7 @@ Each workflow has a **Mode d'emploi** note in the graph (in French): steps, mode
 
 - Model names are the official ones. Pick your own in the loader nodes if needed.
 - For a reference picture or a first frame, tick **Use the Tchat Comfy input node** in the panel: the picture from the **Load Image** node goes with your message.
-- For H3, set the duration (4 to 15 s) in the **Duration (s)** field of the chat (or the **H3 video duration** option of ⚙): the `h3_duration` output of the **Tchat Comfy Input** node drives the video length. The prompt and the video length then match.
+- For H3, set the duration (4 to 15 s) in the **Duration (s)** field of the chat (or the **H3 video duration** option of ⚙): the `duration` output of the **Tchat Comfy Prompt** node drives the video length. The prompt and the video length then match.
 - The examples have no LoRA: they work with the base model. Add a turbo LoRA and lower the steps to go faster (see the graph note).
 
 ## Images: background and size
@@ -328,7 +328,7 @@ The ⚙ button in the panel lets you change:
 | System prompt | Tchat Comfy prompt | up to **128,000 characters** |
 | Temperature | `0.8` | model creativity |
 | Maximum tokens per answer | `8192` | longest answer allowed, from 256 to 32768 |
-| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer; linked to the **Duration (s)** field of the chat (H3 profiles) and to the `h3_duration` output of the Tchat Comfy Input node |
+| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer; linked to the **Duration (s)** field of the chat (H3 profiles) and to the `duration` output of the Tchat Comfy Prompt node |
 | Song duration | `60` | from 10 to 600 s; sent to the Music profile and linked to the **Duration (s)** field of the chat (Music profile) and to the **Maximum duration (seconds)** field of the Tchat Comfy Music Prompt node |
 | Maximum images per message | `12` | from 1 to 64 |
 | Maximum documents per message | `3` | from 1 to 30; each document stays limited to 20 MB and 60,000 characters |
@@ -379,7 +379,7 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 
 ## How it works
 
-- `nodes.py`: the `TchatComfyPrompt` node (`STRING` output), the `TchatComfyMusicPrompt` node (`caption`, `lyrics` and `duration` outputs) and the `TchatComfyInput` node (`h3_duration` output).
+- `nodes.py`: the `TchatComfyPrompt` node (`prompt` and `duration` outputs), the `TchatComfyMusicPrompt` node (`caption`, `lyrics` and `duration` outputs) and the `TchatComfyInput` node.
 - `tchat_comfy_server.py`: routes `/tchat_comfy/config`, `/tchat_comfy/update_check` (update check on GitHub), `/tchat_comfy/prompts` (named system prompts), `/tchat_comfy/chat_history` (last conversation saved on disk), `/tchat_comfy/chat` (streaming proxy to the configured server), `/tchat_comfy/transcribe` (local transcription, Parakeet or Whisper), `/tchat_comfy/transcribe_unload` (frees the transcription models), `/tchat_comfy/whisper_info` (faster-whisper and sherpa-onnx install and cached models status), `/tchat_comfy/document` (PDF / DOCX / text extraction), `/tchat_comfy/h3_media` (media from the Fantastic H3 nodes), `/tchat_comfy/launch` (starting the configured `.bat`), `/tchat_comfy/server_log` (server log for the chat terminal), `/tchat_comfy/models/scan` (folder rescan and `.ini` rewrite), `/tchat_comfy/remove_background` (BiRefNet cut-out of added images), `/tchat_comfy/unload` (model freeing), `/tchat_comfy/open_folder` (opens the models folder), `/tchat_comfy/setup`, `/tchat_comfy/llama/install` (llama.cpp PrismML install), `/tchat_comfy/hf/list` (Hugging Face file list) and `/tchat_comfy/models/download` (model download and progress).
 - `web/tchat_comfy.js` and `web/tchat_comfy.css`: chat panel, audio recording, level meter and silence detection, attachments, cumulative counter and workflow triggering.
 - `launcher/Start_TchatComfy.bat`, `launcher/tchat_comfy.ini` and `launcher/llama-prism/`: llama.cpp router launcher and PrismML fork install.
