@@ -48,6 +48,7 @@ Un tchat directement dans ComfyUI : il parle à n'importe quel serveur local com
 - Bouton ⏹ pour arrêter la réponse en cours ou le workflow lancé.
 - Bouton ⏏ pour **décharger le modèle** de la mémoire, quel que soit le serveur, avec une option de déchargement automatique après chaque réponse.
 - Node **Tchat Comfy Prompt** : reçoit le prompt du chat et le sort en `STRING`.
+- Node **Tchat Comfy Music Prompt** : reçoit la caption et les paroles du chat (profil Musique) et les sort en deux `STRING`, `caption` et `lyrics`.
 - Bouton `⚡ Run` : écrit le prompt dans la node puis lance le workflow, comme le bouton Run de ComfyUI.
 - Bouton `Start Server` en haut du panneau : démarre le `.bat` du serveur de modèles réglé dans ⚙, puis recharge la liste des modèles. Quand le serveur répond, le bouton devient vert et affiche **Serveur allumé**. Si tu envoies un message alors que le serveur n'est pas démarré, une alerte te dit de cliquer dessus.
 - Écran **Premiers pas** pour installer llama.cpp PrismML, choisir et télécharger un modèle (Bonsai, Gemma 4 ou dépôt Hugging Face), avec barre de progression verte, file d'attente et sous-dossier par modèle.
@@ -159,7 +160,7 @@ Le lanceur est réglé pour cohabiter avec ComfyUI : `-ctk/-ctv q8_0` divise le 
 | `⏏` | décharge le modèle chargé sur le serveur |
 | `⏹` | arrête la réponse en cours, ou le workflow qui tourne |
 | `⚡ Run` | envoie le texte dans la node et lance le workflow |
-| `Choisissez votre profil` + liste + champ style | choisit le profil de réponse (personnalisé, texte, image, vidéo H3, vidéo H3 réf) et applique un style manuel |
+| `Choisissez votre profil` + liste + champ style | choisit le profil de réponse (personnalisé, texte, image, musique, vidéo H3, vidéo H3 réf) et applique un style manuel |
 | `Utiliser Fantastic : oui / non` + bouton `GitHub` (dans ⚙) | ajoute les médias Fantastic au message ; le bouton ouvre un popup avec le lien du dépôt |
 | `Utiliser la node d'entrée de Tchat Comfy : oui / non` | ajoute les médias branchés sur la node **Tchat Comfy Input** du graphe |
 | `Envoyer` | envoie le message au modèle |
@@ -181,14 +182,17 @@ Une deuxième ligne en haut du panneau, sous le libellé **Choisissez votre prof
 | Vidéo H3 · FL2VA | même chose, guide réduit au mode FL2VA seul : la première et la dernière image sont fournies |
 | Vidéo H3 · L2VA | même chose, guide réduit au mode L2VA seul : la dernière image est fournie |
 | Vidéo H3 réf | une réécriture MiniMax H3 en mode référence complète avec ses six sections, construite avec les deux guides de `guides/` ; images de référence et images extraites d'une vidéo restent bien séparées |
+| Musique | une caption en anglais (genre, voix, BPM, tonalité, instruments, ambiance) et les paroles pour ACE Music V1 Flash + YuE2, au format `Caption:` puis `Lyrics:` ; les paroles restent dans la langue de la demande, ou vides pour une chanson instrumentale |
 
-Chaque profil garde son propre texte de style dans `config.json` (`profile_styles`). Avec les profils texte, image ou vidéo H3, les prompts système nommés en haut du panneau ne s'appliquent pas.
+Chaque profil garde son propre texte de style dans `config.json` (`profile_styles`). Avec les profils texte, image, musique ou vidéo H3, les prompts système nommés en haut du panneau ne s'appliquent pas.
 
 Pour les deux profils vidéo H3, une note cachée est ajoutée au message : elle liste, dans l'ordre, quelles pièces jointes sont des images de référence, quelles images sont extraites d'une vidéo et quel audio est la bande-son de quelle vidéo. Le profil Vidéo H3 réf s'appuie sur cette note pour ne jamais prendre une image de vidéo pour une image de référence.
 
 Les guides sont de simples fichiers Markdown dans `guides/` : remplace-les pour suivre un format MiniMax plus récent. Ils sont longs (environ 4 500 tokens pour Vidéo H3, 10 500 pour Vidéo H3 réf) et comptent dans le contexte du serveur. `guides/SKILL.md` est la fiche de méthode « h3-prompt-writing » : elle est envoyée avec chaque profil vidéo H3. Les profils T2VA, I2VA, FL2VA et L2VA n'envoient que la partie du guide propre au mode choisi, ce qui allège le prompt système.
 
 Après chaque réponse d'un profil vidéo H3, le serveur contrôle le prompt : champs obligatoires et leur ordre, ligne d'alignement du mode, libellés `<Picture N>`, `<Subject N>`, `<Video N>` et `<Audio N>` définis dans `subject_definitions`, type de tâche du résumé, et heures des plans par rapport à la durée. Les points à vérifier s'affichent sous la réponse.
+
+Avec le profil Musique, le serveur contrôle la présence des blocs `Caption:` et `Lyrics:` et une caption non vide ; les points à vérifier s'affichent sous la réponse. Au lancement, le panneau écrit la caption et les paroles dans la node **Tchat Comfy Music Prompt** du graphe (`caption` et `lyrics`). Si la réponse n'a pas de bloc `Caption:`, le workflow n'est pas lancé et un message le dit.
 
 ## Fantastic Loader
 
@@ -213,11 +217,12 @@ Les entrées s'ajoutent avec le bouton `+` de chaque groupe, comme sur MiniMax H
 
 ## Exemples de workflows
 
-Le dossier `examples/` contient quatre workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page).
+Le dossier `examples/` contient cinq workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page).
 
 | Fichier | Profil du tchat | Ce qu'il fait |
 |---|---|---|
 | `image_moss_image.json` | Image | Image MOSS-Image : le tchat écrit le prompt. Une image de référence peut partir au tchat. |
+| `audio_ace_music_flash_yue2.json` | Musique | Chanson ACE Music V1 Flash + YuE2 : le tchat écrit la caption et les paroles. |
 | `video_minimax_h3_t2va.json` | Vidéo T2VA | MiniMax H3 texte vers vidéo, avec le son. |
 | `video_minimax_h3_i2va.json` | Vidéo I2VA | MiniMax H3 image vers vidéo : l'image est la première image. |
 | `video_minimax_h3_ref2va.json` | Vidéo Ref | MiniMax H3 avec image de référence (`<Picture 1>`). |
@@ -350,7 +355,8 @@ Une valeur déjà enregistrée n'est jamais écrasée : venant d'une version ant
 ## Node et workflow
 
 - La node **Tchat Comfy Prompt** (catégorie `Tchat Comfy`) expose une entrée `prompt` multiligne et une sortie `STRING` nommée `prompt`.
-- `⚡ Run` écrit le prompt dans la node, puis met le workflow en file comme le bouton Run de ComfyUI.
+- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne, `caption` et `lyrics`, et deux sorties `STRING` du même nom, pour le workflow ACE Music V1 Flash + YuE2.
+- `⚡ Run` écrit le prompt dans la node (ou la caption et les paroles dans la node Musique avec le profil Musique), puis met le workflow en file comme le bouton Run de ComfyUI.
 - Avec le lancement automatique, la même chose se produit dès la fin du streaming, sans clic.
 - `⏹` coupe la génération en cours ; utilisé alors que rien n'est en génération, il interrompt le workflow en train de tourner.
 
@@ -365,7 +371,7 @@ Le serveur exécute la boucle d'appels d'outils (3 tours maximum, puis réponse 
 
 ## Fonctionnement
 
-- `nodes.py` : node `TchatComfyPrompt` (sortie `STRING`).
+- `nodes.py` : nodes `TchatComfyPrompt` (sortie `STRING`), `TchatComfyMusicPrompt` (sorties `caption` et `lyrics`) et `TchatComfyInput`.
 - `tchat_comfy_server.py` : routes `/tchat_comfy/config`, `/tchat_comfy/update_check` (vérification des mises à jour sur GitHub), `/tchat_comfy/prompts` (prompts système nommés), `/tchat_comfy/chat_history` (dernier chat sauvegardé sur disque), `/tchat_comfy/chat` (proxy streaming vers le serveur configuré), `/tchat_comfy/transcribe` (transcription locale, Parakeet ou Whisper), `/tchat_comfy/transcribe_unload` (libère les modèles de transcription), `/tchat_comfy/whisper_info` (état de faster-whisper et de sherpa-onnx, et des modèles en cache), `/tchat_comfy/document` (lecture PDF / DOCX / texte), `/tchat_comfy/h3_media` (médias des nodes Fantastic H3), `/tchat_comfy/launch` (démarrage du `.bat` réglé), `/tchat_comfy/server_log` (journal du serveur pour le terminal du chat), `/tchat_comfy/models/scan` (relecture du dossier et réécriture du `.ini`), `/tchat_comfy/remove_background` (détourage BiRefNet des images jointes), `/tchat_comfy/unload` (libération du modèle), `/tchat_comfy/open_folder` (ouverture du dossier des modèles), `/tchat_comfy/setup`, `/tchat_comfy/llama/install` (installation de llama.cpp PrismML), `/tchat_comfy/hf/list` (liste des fichiers Hugging Face) et `/tchat_comfy/models/download` (téléchargement des modèles et suivi de la progression).
 - `web/tchat_comfy.js` et `web/tchat_comfy.css` : panneau de chat, enregistrement audio, vumètre et détection de silence, pièces jointes, compteur cumulatif et déclenchement du workflow.
 - `launcher/Start_TchatComfy.bat`, `launcher/tchat_comfy.ini` et `launcher/llama-prism/` : lanceur du routeur llama.cpp et installation du fork PrismML.

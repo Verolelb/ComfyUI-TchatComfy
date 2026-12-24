@@ -90,6 +90,7 @@ CONFIG_DEFAULTS = {
         "video_fl2va": "",
         "video_l2va": "",
         "video_ref": "",
+        "music": "",
     },
     "h3_duration": 6,
     "max_images": 12,
@@ -280,6 +281,7 @@ PROFILE_NAMES = (
     "video_fl2va",
     "video_l2va",
     "video_ref",
+    "music",
 )
 PROFILE_CHOICES = ("custom",) + PROFILE_NAMES
 VIDEO_MODE_PROFILES = {
@@ -339,6 +341,35 @@ Rules:
 - When an image is attached, treat it as the visual reference: keep its subject, outfit, setting and style, and apply the changes the user asks for. With several attached images, combine the elements the user names.
 - If the user asks for text visible in the image, write it in double quotes and keep it short.
 - If the request is vague, choose coherent details that fit it. Do not ask questions."""
+
+PROFILE_MUSIC_PROMPT = """You are an expert songwriter and music prompt writer. Turn the user's simple request into the two text fields of a text-to-music workflow: a Caption and Lyrics.
+
+Output format:
+- Reply with ONLY these two blocks, in this exact order, and nothing else:
+Caption:
+<one paragraph in English>
+
+Lyrics:
+<the words of the song>
+- The lines "Caption:" and "Lyrics:" must be written exactly like that, each on its own line, with no markdown, no bold, no numbering, no extra title.
+- No preamble, no explanation, no markdown fences, no questions.
+
+Caption:
+- Always in English, one single paragraph: genre and sub-genre, lead vocal and voice type (or "instrumental"), tempo in BPM, key, main instruments, mood and era or production style.
+- Describe only what the song sounds like. Do not put the lyrics in the caption.
+- Keep it concrete and under 80 words.
+
+Lyrics:
+- Write the lyrics in the language of the user's message, unless the user asks for another language. Any lyrics the user gives stay verbatim.
+- Put structure tags in square brackets on their own lines: [Intro], [Verse], [Pre-Chorus], [Chorus], [Bridge], [Outro]. Repeat [Chorus] after each verse when the song has a chorus.
+- Keep the lines short and singable. No title, no artist name, no comments, no explanation of the song.
+- When the user wants an instrumental song, leave nothing after "Lyrics:".
+- When the user wants a short song or a jingle, write short lyrics that fit the requested length.
+
+Rules:
+- Follow the requested length, mood, topic and language.
+- Never ask for clarification: when the request is vague, make reasonable choices.
+- Do not add sections or details that were not asked for."""
 
 PROFILE_VIDEO_HEADER = """You are an expert MiniMax H3 video prompt writer. Turn the user's simple request (and any attached images, video frames or sound) into ONE complete final prompt that follows exactly the Video Prompt Writing Guide (T2VA / I2VA / FL2VA / L2VA) below.
 
@@ -506,6 +537,8 @@ def _profile_prompt(profile):
             prompt = PROFILE_TEXT_PROMPT
         elif profile == "image":
             prompt = PROFILE_IMAGE_PROMPT
+        elif profile == "music":
+            prompt = PROFILE_MUSIC_PROMPT
         elif profile == "video":
             prompt = "\n\n".join(
                 part for part in (PROFILE_VIDEO_HEADER, skill, _read_guide(_BASE_GUIDE_NAME)) if part
@@ -1660,6 +1693,44 @@ def _check_h3_output(text, profile, duration):
         if marks and abs(max(marks) - duration) > 0.001:
             warnings.append({"code": "h3DurationMismatch", "value": "%.2f ≠ %d" % (max(marks), duration)})
     return _dedupe_warnings(warnings)
+
+
+_MUSIC_FIELD_RE = re.compile(
+    r"(?im)^\s*(?:#{1,6}\s*)?(?:\*\*)?(caption|lyrics)(?:\*\*)?\s*:\s*(?:\*\*)?\s*"
+)
+
+
+def _split_music_output(text):
+    """Caption and lyrics of a music reply; None when a marker is absent."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    caption = None
+    lyrics = None
+    marks = list(_MUSIC_FIELD_RE.finditer(text))
+    for index, match in enumerate(marks):
+        name = match.group(1).lower()
+        end = marks[index + 1].start() if index + 1 < len(marks) else len(text)
+        chunk = text[match.end():end].strip()
+        if name == "caption" and caption is None:
+            caption = chunk
+        elif name == "lyrics" and lyrics is None:
+            lyrics = chunk
+    return caption, lyrics
+
+
+def _check_music_output(text):
+    """Check a song answer against the Music profile format; returns short warning codes."""
+    text = (text or "").strip()
+    if not text:
+        return []
+    caption, lyrics = _split_music_output(text)
+    warnings = []
+    if caption is None:
+        warnings.append({"code": "musicMissingCaption", "value": ""})
+    elif not caption:
+        warnings.append({"code": "musicEmptyCaption", "value": ""})
+    if lyrics is None:
+        warnings.append({"code": "musicMissingLyrics", "value": ""})
+    return warnings
 
 
 @routes.get("/tchat_comfy/h3_media")
@@ -3519,6 +3590,13 @@ async def tchat_comfy(request):
                 await _write_event(response, {"tchat_comfy_event": "usage", "usage": dict(usage, total_tokens=usage["prompt_tokens"] + usage["completion_tokens"])})
             if profile in VIDEO_PROFILES:
                 warnings = _check_h3_output("".join(collected), profile, duration)
+                if warnings:
+                    await _write_event(
+                        response,
+                        {"tchat_comfy_event": "h3_check", "profile": profile, "warnings": warnings},
+                    )
+            elif profile == "music":
+                warnings = _check_music_output("".join(collected))
                 if warnings:
                     await _write_event(
                         response,

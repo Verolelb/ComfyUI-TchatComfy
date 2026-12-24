@@ -180,6 +180,34 @@ class TchatComfyInput(io.ComfyNode):
         return io.NodeOutput()
 
 
+class TchatComfyMusicPrompt(io.ComfyNode):
+    """Receives the song caption and lyrics written by the Tchat Comfy chat panel."""
+
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="TchatComfyMusicPrompt",
+            display_name="Tchat Comfy Music Prompt",
+            category="Tchat Comfy",
+            description=(
+                "Song caption and lyrics sent from the Tchat Comfy chat panel (Music profile). "
+                "Connect caption and lyrics to the ACE Music V1 Flash + YuE2 workflow."
+            ),
+            inputs=[
+                io.String.Input("caption", multiline=True, default=""),
+                io.String.Input("lyrics", multiline=True, default=""),
+            ],
+            outputs=[
+                io.String.Output(display_name="caption"),
+                io.String.Output(display_name="lyrics"),
+            ],
+        )
+
+    @classmethod
+    def execute(cls, caption, lyrics) -> io.NodeOutput:
+        return io.NodeOutput(caption, lyrics)
+
+
 class TchatComfyExtension(ComfyExtension):
     async def get_node_list(self):
-        return [TchatComfyPrompt, TchatComfyInput]
+        return [TchatComfyPrompt, TchatComfyMusicPrompt, TchatComfyInput]

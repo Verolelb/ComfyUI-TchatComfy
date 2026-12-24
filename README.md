@@ -50,6 +50,7 @@ A chat panel right inside ComfyUI: it talks to any local OpenAI-compatible serve
 - ⏹ button to stop the running answer or the workflow it started.
 - ⏏ button to **unload the model** from memory, whatever the server, with an option to unload it automatically after every answer.
 - **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`.
+- **Tchat Comfy Music Prompt** node: receives the song caption and lyrics from the chat (Music profile) and outputs them as two `STRING`s, `caption` and `lyrics`.
 - `⚡ Run` button: writes the prompt into the node, then runs the workflow, exactly like ComfyUI's Run button.
 - `Start Server` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list. When the server answers, the button turns green and shows **Server running**. If you send a message while the server is not started, an alert tells you to click it.
 - **First steps** screen to install llama.cpp PrismML, pick and download a model (Bonsai, Gemma 4 or a Hugging Face repository), with a green progress bar, a download queue and one subfolder per model.
@@ -161,7 +162,7 @@ The launcher is tuned to share the card with ComfyUI: `-ctk/-ctv q8_0` halves th
 | `⏏` | unloads the model loaded on the server |
 | `⏹` | stops the running answer, or the workflow that is running |
 | `⚡ Run` | sends the text into the node and runs the workflow |
-| `Choose your profile` + list + style field | picks the answer profile (custom, text, image, H3 video, H3 reference video) and applies a manual style |
+| `Choose your profile` + list + style field | picks the answer profile (custom, text, image, music, H3 video, H3 reference video) and applies a manual style |
 | `Use Fantastic: yes / no` + `GitHub` button (in ⚙) | adds the Fantastic media to the message; the button opens a popup with the repository link |
 | `Use the Tchat Comfy input node: yes / no` | adds the media wired into the graph's **Tchat Comfy Input** node |
 | `Send` | sends the message to the model |
@@ -183,14 +184,17 @@ A second row at the top of the panel, under the **Choose your profile** label, p
 | H3 video · FL2VA | same, guide reduced to the FL2VA mode only: first and last frames supplied |
 | H3 video · L2VA | same, guide reduced to the L2VA mode only: last frame supplied |
 | H3 reference video | one MiniMax H3 full-reference rewrite with its six sections, built with both guides in `guides/`; reference pictures and frames extracted from a video stay clearly separate |
+| Music | one caption in English (genre, vocal, BPM, key, instruments, mood) and the lyrics for ACE Music V1 Flash + YuE2, in the `Caption:` then `Lyrics:` format; lyrics stay in the language of the request, or empty for an instrumental song |
 
-Each profile keeps its own style text in `config.json` (`profile_styles`). With the text, image or H3 video profiles, the named system prompts at the top of the panel do not apply.
+Each profile keeps its own style text in `config.json` (`profile_styles`). With the text, image, music or H3 video profiles, the named system prompts at the top of the panel do not apply.
 
 For the two H3 video profiles, a hidden note is added to the message: it lists, in order, which attachments are reference pictures, which images were extracted from a video, and which audio is the soundtrack of which video. The H3 reference profile relies on this note never to treat a video frame as a reference picture.
 
 The guides are plain Markdown files in `guides/`: replace them to follow a newer MiniMax format. They are long (about 4,500 tokens for H3 video, 10,500 for H3 reference video) and count in the server context. `guides/SKILL.md` is the "h3-prompt-writing" method sheet: it is sent with every H3 video profile. The T2VA, I2VA, FL2VA and L2VA profiles send only the part of the guide for the chosen mode, which keeps the system prompt smaller.
 
 After each answer of an H3 video profile, the server checks the prompt: required fields and their order, the alignment line of the mode, `<Picture N>`, `<Subject N>`, `<Video N>` and `<Audio N>` labels defined in `subject_definitions`, the summary task type, and the shot times against the duration. Points to review appear under the answer.
+
+With the Music profile, the server checks that the `Caption:` and `Lyrics:` blocks are present and the caption is not empty; points to review appear under the answer. At run time, the panel writes the caption and lyrics into the graph's **Tchat Comfy Music Prompt** node (`caption` and `lyrics`). If the answer has no `Caption:` block, the workflow is not launched and a message says so.
 
 ## Fantastic Loader
 
@@ -215,11 +219,12 @@ Inputs are added with the `+` button of each group, like on MiniMax H3 Reference
 
 ## Example workflows
 
-The `examples/` folder holds four ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page).
+The `examples/` folder holds five ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page).
 
 | File | Chat profile | What it does |
 |---|---|---|
 | `image_moss_image.json` | Image | MOSS-Image picture: the chat writes the prompt. A reference picture can be sent to the chat. |
+| `audio_ace_music_flash_yue2.json` | Music | ACE Music V1 Flash + YuE2 song: the chat writes the caption and the lyrics. |
 | `video_minimax_h3_t2va.json` | Video T2VA | MiniMax H3 text to video, with sound. |
 | `video_minimax_h3_i2va.json` | Video I2VA | MiniMax H3 image to video: the picture is the first frame. |
 | `video_minimax_h3_ref2va.json` | Video Ref | MiniMax H3 with a reference picture (`<Picture 1>`). |
@@ -352,7 +357,8 @@ A value that is already saved is never overwritten: coming from an earlier versi
 ## Node and workflow
 
 - The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and a `STRING` output named `prompt`.
-- `⚡ Run` writes the prompt into the node, then queues the workflow like ComfyUI's Run button.
+- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs, `caption` and `lyrics`, and two `STRING` outputs of the same name, for the ACE Music V1 Flash + YuE2 workflow.
+- `⚡ Run` writes the prompt into the node (or the caption and lyrics into the Music node with the Music profile), then queues the workflow like ComfyUI's Run button.
 - With automatic run on, the same happens at the end of streaming, without a click.
 - `⏹` stops the current generation; used while nothing is generating, it interrupts the running workflow.
 
@@ -367,7 +373,7 @@ The server runs the tool-calling loop (3 rounds maximum, then a forced text answ
 
 ## How it works
 
-- `nodes.py`: the `TchatComfyPrompt` node (`STRING` output).
+- `nodes.py`: the `TchatComfyPrompt` node (`STRING` output), the `TchatComfyMusicPrompt` node (`caption` and `lyrics` outputs) and the `TchatComfyInput` node.
 - `tchat_comfy_server.py`: routes `/tchat_comfy/config`, `/tchat_comfy/update_check` (update check on GitHub), `/tchat_comfy/prompts` (named system prompts), `/tchat_comfy/chat_history` (last conversation saved on disk), `/tchat_comfy/chat` (streaming proxy to the configured server), `/tchat_comfy/transcribe` (local transcription, Parakeet or Whisper), `/tchat_comfy/transcribe_unload` (frees the transcription models), `/tchat_comfy/whisper_info` (faster-whisper and sherpa-onnx install and cached models status), `/tchat_comfy/document` (PDF / DOCX / text extraction), `/tchat_comfy/h3_media` (media from the Fantastic H3 nodes), `/tchat_comfy/launch` (starting the configured `.bat`), `/tchat_comfy/server_log` (server log for the chat terminal), `/tchat_comfy/models/scan` (folder rescan and `.ini` rewrite), `/tchat_comfy/remove_background` (BiRefNet cut-out of added images), `/tchat_comfy/unload` (model freeing), `/tchat_comfy/open_folder` (opens the models folder), `/tchat_comfy/setup`, `/tchat_comfy/llama/install` (llama.cpp PrismML install), `/tchat_comfy/hf/list` (Hugging Face file list) and `/tchat_comfy/models/download` (model download and progress).
 - `web/tchat_comfy.js` and `web/tchat_comfy.css`: chat panel, audio recording, level meter and silence detection, attachments, cumulative counter and workflow triggering.
 - `launcher/Start_TchatComfy.bat`, `launcher/tchat_comfy.ini` and `launcher/llama-prism/`: llama.cpp router launcher and PrismML fork install.

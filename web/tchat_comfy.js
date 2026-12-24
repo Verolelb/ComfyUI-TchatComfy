@@ -4,6 +4,7 @@ import { api } from "../../scripts/api.js";
 const NODE_TYPE = "TchatComfyPrompt";
 const OLD_NODE_TYPE = "TchatBonsaiPrompt";
 const NODE_TYPES = [NODE_TYPE, OLD_NODE_TYPE];
+const MUSIC_NODE_TYPE = "TchatComfyMusicPrompt";
 const MAX_IMAGES = 12;
 const MAX_DOCUMENTS = 3;
 const MAX_IMAGE_SIDE = 1280;
@@ -74,16 +75,26 @@ const I18N = {
     openModelsFailed: "Impossible d'ouvrir le dossier : {0}",
     omniRouting: "Médias vidéo/audio détectés : réponse par {0}",
     chooseProfile: "Choisissez votre profil",
-    profileTitle: "Profil de réponse : texte, image, vidéos H3 de base (auto, T2VA, I2VA, FL2VA, L2VA — sans mode référence) ou vidéo H3 avec référence",
+    profileTitle: "Profil de réponse : texte, image, musique (caption + paroles), vidéos H3 de base (auto, T2VA, I2VA, FL2VA, L2VA — sans mode référence) ou vidéo H3 avec référence",
     profileCustom: "Personnalisé (prompt système)",
     profileText: "Texte",
     profileImage: "Image",
+    profileMusic: "Musique (ACE Music + YuE2)",
     profileVideo: "Vidéo H3 (auto, sans réf)",
     profileVideoT2va: "Vidéo H3 · T2VA",
     profileVideoI2va: "Vidéo H3 · I2VA",
     profileVideoFl2va: "Vidéo H3 · FL2VA",
     profileVideoL2va: "Vidéo H3 · L2VA",
     profileVideoRef: "Vidéo H3 réf",
+    musicCheckTitle: "Contrôle musique : {0} point(s) à vérifier",
+    musicMissingCaption: "Bloc « Caption: » absent",
+    musicEmptyCaption: "Bloc « Caption: » vide",
+    musicMissingLyrics: "Bloc « Lyrics: » absent",
+    musicNoCaption: "Réponse sans bloc « Caption: » : le workflow n'est pas lancé. Utilisez le profil Musique.",
+    musicCaptionEmpty: "La caption est vide : le workflow n'est pas lancé.",
+    musicCannotCreate: "Impossible de créer la node Tchat Comfy Music Prompt.",
+    musicNoInputs: "La node Tchat Comfy Music Prompt n'a pas d'entrée caption / lyrics.",
+    musicNodeCreated: "Node Tchat Comfy Music Prompt créée dans le graphe : reliez caption et lyrics au workflow.",
     h3Duration: "Durée vidéo H3 (secondes)",
     h3DurationHint: "De 4 à 15 s. Envoyée aux profils vidéo H3 et vérifiée sur la réponse.",
     h3CheckTitle: "Contrôle H3 : {0} point(s) à vérifier",
@@ -479,16 +490,26 @@ const I18N = {
     openModelsFailed: "Could not open the folder: {0}",
     omniRouting: "Video/audio media found: answering with {0}",
     chooseProfile: "Choose your profile",
-    profileTitle: "Answer profile: text, image, base H3 videos (auto, T2VA, I2VA, FL2VA, L2VA — no reference mode) or H3 reference video",
+    profileTitle: "Answer profile: text, image, music (caption + lyrics), base H3 videos (auto, T2VA, I2VA, FL2VA, L2VA — no reference mode) or H3 reference video",
     profileCustom: "Custom (system prompt)",
     profileText: "Text",
     profileImage: "Image",
+    profileMusic: "Music (ACE Music + YuE2)",
     profileVideo: "H3 video (auto, no ref)",
     profileVideoT2va: "H3 video · T2VA",
     profileVideoI2va: "H3 video · I2VA",
     profileVideoFl2va: "H3 video · FL2VA",
     profileVideoL2va: "H3 video · L2VA",
     profileVideoRef: "H3 reference video",
+    musicCheckTitle: "Music check: {0} point(s) to review",
+    musicMissingCaption: "Missing block: “Caption:”",
+    musicEmptyCaption: "Empty block: “Caption:”",
+    musicMissingLyrics: "Missing block: “Lyrics:”",
+    musicNoCaption: "Answer without a “Caption:” block: the workflow is not launched. Use the Music profile.",
+    musicCaptionEmpty: "The caption is empty: the workflow is not launched.",
+    musicCannotCreate: "Could not create the Tchat Comfy Music Prompt node.",
+    musicNoInputs: "The Tchat Comfy Music Prompt node has no caption / lyrics input.",
+    musicNodeCreated: "Tchat Comfy Music Prompt node created in the graph: connect caption and lyrics to the workflow.",
     h3Duration: "H3 video duration (seconds)",
     h3DurationHint: "From 4 to 15 s. Sent to the H3 video profiles and checked on the answer.",
     h3CheckTitle: "H3 check: {0} point(s) to review",
@@ -873,6 +894,7 @@ const PROFILES = [
   "video_fl2va",
   "video_l2va",
   "video_ref",
+  "music",
 ];
 // Sub-profiles shown indented under "Vidéo H3 (auto, sans réf)" in the profile list.
 const PROFILE_INDENTED = new Set(["video_t2va", "video_i2va", "video_fl2va", "video_l2va"]);
@@ -880,6 +902,7 @@ const PROFILE_KEYS = {
   custom: "profileCustom",
   text: "profileText",
   image: "profileImage",
+  music: "profileMusic",
   video: "profileVideo",
   video_t2va: "profileVideoT2va",
   video_i2va: "profileVideoI2va",
@@ -3296,7 +3319,8 @@ function messageElement(message) {
 
   if (message.role === "assistant" && Array.isArray(message.h3Warnings) && message.h3Warnings.length) {
     const check = el("div", "tchat_comfy-h3-check");
-    check.appendChild(el("div", "tchat_comfy-h3-check-title", t("h3CheckTitle", message.h3Warnings.length)));
+    const checkTitle = message.checkProfile === "music" ? "musicCheckTitle" : "h3CheckTitle";
+    check.appendChild(el("div", "tchat_comfy-h3-check-title", t(checkTitle, message.h3Warnings.length)));
     const list = el("ul");
     for (const warning of message.h3Warnings) {
       list.appendChild(el("li", null, t(warning.code, warning.value || "")));
@@ -4570,6 +4594,7 @@ function handleSseChunk(chunk, assistant) {
     }
     if (parsed.tchat_comfy_event === "h3_check" && Array.isArray(parsed.warnings)) {
       assistant.h3Warnings = parsed.warnings;
+      assistant.checkProfile = parsed.profile || "";
       return false;
     }
     if (parsed.error) {
@@ -4781,10 +4806,119 @@ async function checkForUpdate() {
   }
 }
 
+const MUSIC_CAPTION_RE = /^\s*(?:#{1,6}\s*)?(?:\*\*)?caption(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i;
+const MUSIC_LYRICS_RE = /^\s*(?:#{1,6}\s*)?(?:\*\*)?lyrics(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i;
+
+// The Music profile answers with two blocks: "Caption:" then "Lyrics:".
+function parseMusicReply(rawText) {
+  const text = String(rawText || "").replace(/\r\n?/g, "\n").trim();
+  const lines = text.split("\n");
+  let captionIndex = -1;
+  let lyricsIndex = -1;
+  let captionFirst = "";
+  let lyricsFirst = "";
+  for (let index = 0; index < lines.length; index += 1) {
+    if (captionIndex < 0) {
+      const match = MUSIC_CAPTION_RE.exec(lines[index]);
+      if (match) {
+        captionIndex = index;
+        captionFirst = match[1].trim();
+        continue;
+      }
+    }
+    if (captionIndex >= 0 && lyricsIndex < 0) {
+      const match = MUSIC_LYRICS_RE.exec(lines[index]);
+      if (match) {
+        lyricsIndex = index;
+        lyricsFirst = match[1].trim();
+      }
+    }
+  }
+  if (captionIndex < 0) return { hasCaption: false, hasLyrics: false, caption: "", lyrics: "" };
+  const captionEnd = lyricsIndex < 0 ? lines.length : lyricsIndex;
+  const caption = [captionFirst, ...lines.slice(captionIndex + 1, captionEnd)].join("\n").trim();
+  const lyrics =
+    lyricsIndex < 0 ? "" : [lyricsFirst, ...lines.slice(lyricsIndex + 1)].join("\n").trim();
+  return { hasCaption: true, hasLyrics: lyricsIndex >= 0, caption, lyrics };
+}
+
+function getMusicNode() {
+  const nodes = graphNodes().filter((node) => node?.type === MUSIC_NODE_TYPE);
+  return nodes.find((node) => nodeHasOutputLinks(node)) || nodes[0] || null;
+}
+
+function musicWidgetOf(node, name) {
+  return node?.widgets?.find?.((entry) => entry.name === name) || null;
+}
+
+function createMusicNode() {
+  const LiteGraph = window.LiteGraph;
+  if (!LiteGraph?.createNode) return null;
+  const node = LiteGraph.createNode(MUSIC_NODE_TYPE);
+  if (!node) return null;
+  app.graph.add(node);
+  const mouse = app.canvas?.graph_mouse;
+  node.pos = mouse && Number.isFinite(mouse[0]) ? [mouse[0], mouse[1]] : [200, 200];
+  if (node.setSize) node.setSize([360, 220]);
+  node.setDirtyCanvas?.(true, true);
+  app.graph.setDirtyCanvas?.(true, true);
+  return node;
+}
+
+async function launchWorkflow(node) {
+  node?.setDirtyCanvas?.(true, true);
+  app.graph.setDirtyCanvas?.(true, true);
+  try {
+    setStatus(t("promptSending"));
+    await app.queuePrompt(0, 1);
+    setStatus(t("promptRunning"));
+    toast("success", t("launched", node.id));
+    return true;
+  } catch (error) {
+    setStatus(t("promptFailed"));
+    toast("error", t("launchFailed", error?.message || error));
+    return false;
+  }
+}
+
+async function runMusicPrompt(text) {
+  const song = parseMusicReply(text);
+  if (!song.hasCaption) {
+    toast("warning", t("musicNoCaption"));
+    return;
+  }
+  if (!song.caption) {
+    toast("warning", t("musicCaptionEmpty"));
+    return;
+  }
+  let node = getMusicNode();
+  if (!node) {
+    node = createMusicNode();
+    if (node) toast("warning", t("musicNodeCreated"));
+  }
+  if (!node) {
+    toast("error", t("musicCannotCreate"));
+    return;
+  }
+  const captionWidget = musicWidgetOf(node, "caption");
+  const lyricsWidget = musicWidgetOf(node, "lyrics");
+  if (!captionWidget || !lyricsWidget) {
+    toast("error", t("musicNoInputs"));
+    return;
+  }
+  captionWidget.value = song.caption;
+  lyricsWidget.value = song.lyrics;
+  await launchWorkflow(node);
+}
+
 async function runPrompt(rawText) {
   const text = (rawText || "").trim();
   if (!text) {
     toast("warning", t("noText"));
+    return;
+  }
+  if (activeProfile() === "music") {
+    await runMusicPrompt(text);
     return;
   }
   const legacy = migrateLegacyNodes();
@@ -4812,16 +4946,9 @@ async function runPrompt(rawText) {
   app.graph.setDirtyCanvas?.(true, true);
   updateTargetLabel();
 
-  try {
-    setStatus(t("promptSending"));
-    await app.queuePrompt(0, 1);
-    setStatus(t("promptRunning"));
-    toast("success", t("launched", node.id));
+  if (await launchWorkflow(node)) {
     if (legacy.migrated > 0) toast("warning", t("legacyMigrated", legacy.migrated));
     if (legacy.remaining.length) toast("warning", t("legacyNodeWarning"));
-  } catch (error) {
-    setStatus(t("promptFailed"));
-    toast("error", t("launchFailed", error?.message || error));
   }
 }
 
