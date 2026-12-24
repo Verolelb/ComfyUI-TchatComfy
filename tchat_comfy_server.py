@@ -322,6 +322,11 @@ def _clean_music_duration(value):
         return CONFIG_DEFAULTS["music_duration"]
 
 
+def current_h3_duration():
+    """H3 video duration set in the panel, in seconds."""
+    return _clean_duration(load_config().get("h3_duration"))
+
+
 def _clean_profile(value):
     name = str(value or "").strip().lower()
     return name if name in PROFILE_CHOICES else "custom"
@@ -2142,15 +2147,6 @@ def _capture_h3_bundle(bundle, store=None, lock=None):
 
 def capture_tchat_input_bundle(bundle):
     """Keep the media wired into the Tchat Comfy Input node, for the chat panel."""
-    if isinstance(bundle, dict):
-        # The duration the node really received (from its widget or a linked node).
-        try:
-            seconds = int(round(float(bundle.get("h3_duration"))))
-        except (TypeError, ValueError):
-            seconds = None
-        if seconds is not None and 4 <= seconds <= 15:
-            if int(load_config().get("h3_duration") or 0) != seconds:
-                save_config({"h3_duration": seconds})
     _capture_h3_bundle(bundle, _TCHAT_CAPTURE, _TCHAT_LOCK)
 
 

@@ -60,21 +60,11 @@ class TchatComfyInput(io.ComfyNode):
             category="Tchat Comfy",
             description=(
                 "Reference pictures, videos, video sound and reference sounds for Tchat Comfy. "
-                "When this node runs, the media is sent to the chat so the LLM can analyse it."
+                "When this node runs, the media is sent to the chat so the LLM can analyse it. "
+                "The h3_duration output gives the H3 video duration set in the panel."
             ),
             is_output_node=True,
             inputs=[
-                io.Int.Input(
-                    "h3_duration",
-                    default=6,
-                    min=4,
-                    max=15,
-                    display_name="Video duration (s)",
-                    tooltip=(
-                        "Target duration of the H3 video, from 4 to 15 s. "
-                        "Linked to the H3 video duration option of the Tchat Comfy panel."
-                    ),
-                ),
                 io.Autogrow.Input(
                     "images",
                     optional=True,
@@ -132,7 +122,7 @@ class TchatComfyInput(io.ComfyNode):
 
     @classmethod
     def execute(
-        cls, h3_duration=None, images=None, videos=None, video_audios=None, audios=None
+        cls, images=None, videos=None, video_audios=None, audios=None
     ) -> io.NodeOutput:
         pictures = []
         for value in _sorted_group(images):
@@ -172,14 +162,15 @@ class TchatComfyInput(io.ComfyNode):
             "video_audios": audio_group(video_audios),
             "audios": audio_group(audios),
         }
+        duration = 6
         try:
-            from .tchat_comfy_server import capture_tchat_input_bundle
+            from .tchat_comfy_server import capture_tchat_input_bundle, current_h3_duration
 
-            bundle["h3_duration"] = h3_duration
+            duration = current_h3_duration()
             capture_tchat_input_bundle(bundle)
         except Exception:  # noqa: BLE001 - never break the workflow run
             pass
-        return io.NodeOutput(int(h3_duration) if h3_duration is not None else 6)
+        return io.NodeOutput(duration)
 
 
 class TchatComfyMusicPrompt(io.ComfyNode):

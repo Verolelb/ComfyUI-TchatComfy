@@ -24,7 +24,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "## Tchat Comfy - MiniMax H3 (Image vers video)\n\n**Profil du tchat : Video I2VA**\n\n1. Chargez une image dans **Load Image** (ou gardez `example.png`).\n2. Le graphe envoie cette image au tchat par le noeud **Tchat Comfy Input**. Cochez **Utiliser la node d'entrée de Tchat Comfy** dans le panneau (une fois).\n3. Ecrivez votre demande dans le tchat et cliquez sur **Envoyer**.\n4. Le tchat remplit **Tchat Comfy Prompt** avec un prompt H3 au format du guide.\n\n**Duree de la video**\n- Reglez la duree (4 a 15 s) sur le noeud **Duree (s)**, puis mettez la même valeur dans l'option **Durée vidéo H3** du tchat.\n- Le noeud **Longueur (images)** calcule le nombre d'images a 24 images/s.\n- Le prompt du tchat utilise la duree du panneau pour ecrire la timeline.\n\n**Reglages**\n- Taille : 1344 x 768 dans le noeud H3.\n- Echantillonnage de base : 20 pas, simple, res_multistep.\n- Pour aller plus vite : ajoutez le LoRA turbo `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`\n  entre **UNETLoader** et les noeuds **Basic Guider** / **Basic Scheduler**, puis baissez les pas (4 a 8).\n- La video et le son sont ecrits dans `output/video`.\n\n**Modeles attendus**\n- `minimax_h3_fl2va_pruned_int8_convrot.safetensors` (diffusion_models)\n- `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (text_encoders, type `minimax`)\n- `minimax_h3_video_vae_fp16.safetensors` et `minimax_h3_audio_vae_fp32.safetensors` (vae)"
+    "## Tchat Comfy - MiniMax H3 (Image vers video)\n\n**Profil du tchat : Video I2VA**\n\n1. Chargez une image dans **Load Image** (ou gardez `example.png`).\n2. Le graphe envoie cette image au tchat par le noeud **Tchat Comfy Input**. Cochez **Utiliser la node d'entrée de Tchat Comfy** dans le panneau (une fois).\n3. Ecrivez votre demande dans le tchat et cliquez sur **Envoyer**.\n4. Le tchat remplit **Tchat Comfy Prompt** avec un prompt H3 au format du guide.\n\n**Duree de la video**\n- Réglez la durée (4 à 15 s) dans le champ **Durée (s)** du tchat (ou l'option **Durée vidéo H3** de ⚙) : la sortie `h3_duration` du noeud **Tchat Comfy Input** alimente le noeud **Longueur (images)**.\n- Le noeud **Longueur (images)** calcule le nombre d'images a 24 images/s.\n- Le prompt du tchat utilise la duree du panneau pour ecrire la timeline.\n\n**Reglages**\n- Taille : 1344 x 768 dans le noeud H3.\n- Echantillonnage de base : 20 pas, simple, res_multistep.\n- Pour aller plus vite : ajoutez le LoRA turbo `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`\n  entre **UNETLoader** et les noeuds **Basic Guider** / **Basic Scheduler**, puis baissez les pas (4 a 8).\n- La video et le son sont ecrits dans `output/video`.\n\n**Modeles attendus**\n- `minimax_h3_fl2va_pruned_int8_convrot.safetensors` (diffusion_models)\n- `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (text_encoders, type `minimax`)\n- `minimax_h3_video_vae_fp16.safetensors` et `minimax_h3_audio_vae_fp32.safetensors` (vae)"
    ],
    "title": "Mode d'emploi",
    "color": "#432",
@@ -263,47 +263,6 @@
     "minimax_h3_audio_vae_fp32.safetensors"
    ],
    "title": "VAE audio"
-  },
-  {
-   "id": 7,
-   "type": "PrimitiveFloat",
-   "pos": [
-    420,
-    520
-   ],
-   "size": [
-    280,
-    60
-   ],
-   "flags": {},
-   "order": 6,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "value",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "value"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "FLOAT",
-     "type": "FLOAT",
-     "links": [
-      4
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveFloat"
-   },
-   "widgets_values": [
-    6
-   ],
-   "title": "Duree (s)"
   },
   {
    "id": 8,
@@ -972,14 +931,6 @@
    "mode": 0,
    "inputs": [
     {
-     "name": "h3_duration",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "h3_duration"
-     }
-    },
-    {
      "name": "images",
      "type": "COMFY_AUTOGROW_V3",
      "link": null
@@ -1024,13 +975,19 @@
      "shape": 7
     }
    ],
-   "outputs": [],
+   "outputs": [
+    {
+     "name": "h3_duration",
+     "type": "INT",
+     "links": [
+      4
+     ]
+    }
+   ],
    "properties": {
     "Node name for S&R": "TchatComfyInput"
    },
-   "widgets_values": [
-    6
-   ],
+   "widgets_values": [],
    "title": "Image envoyee au tchat",
    "color": "#234",
    "bgcolor": "#346"
@@ -1184,7 +1141,7 @@
   ],
   [
    4,
-   7,
+   19,
    0,
    8,
    2,
@@ -1339,7 +1296,7 @@
    21,
    0,
    19,
-   2,
+   1,
    "IMAGE"
   ]
  ],

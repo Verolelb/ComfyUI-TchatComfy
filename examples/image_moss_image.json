@@ -678,14 +678,6 @@
    "mode": 0,
    "inputs": [
     {
-     "name": "h3_duration",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "h3_duration"
-     }
-    },
-    {
      "name": "images",
      "type": "COMFY_AUTOGROW_V3",
      "link": null
@@ -730,13 +722,17 @@
      "shape": 7
     }
    ],
-   "outputs": [],
+   "outputs": [
+    {
+     "name": "h3_duration",
+     "type": "INT",
+     "links": []
+    }
+   ],
    "properties": {
     "Node name for S&R": "TchatComfyInput"
    },
-   "widgets_values": [
-    6
-   ],
+   "widgets_values": [],
    "title": "Media envoye au tchat",
    "color": "#234",
    "bgcolor": "#346"
@@ -836,7 +832,7 @@
    13,
    0,
    14,
-   2,
+   1,
    "IMAGE"
   ]
  ],
