@@ -239,6 +239,15 @@ const I18N = {
     micBrowserPopupPoint3: "Edge : service de Microsoft, en ligne par défaut (le son part chez Microsoft). Chrome : service de Google, en ligne par défaut. Firefox 160 et plus : sur l'ordinateur, 40 langues, à activer dans Réglages → Contrôles IA. Brave 1.100 et plus : sur l'ordinateur, anglais seulement pour l'instant, modèle de 700 Mo à télécharger. Safari : service d'Apple.",
     micBrowserPopupPoint4: "La langue vient du réglage « Langue de la transcription ». Sur « Détection automatique », la langue du navigateur est utilisée.",
     micBrowserPopupPoint5: "Ouvre ComfyUI par 127.0.0.1 ou localhost : une adresse distante demande HTTPS. Si le navigateur refuse, le panneau garde l'enregistrement normal (Whisper ou Parakeet).",
+    audioInput: "Entrée audio (micro)",
+    audioInputAuto: "Automatique (valeur de Windows)",
+    audioInputRefresh: "↻ Relire les entrées audio",
+    audioInputHint: "Entrées audio de Windows, choisies pour le bouton 🎙. Les noms apparaissent après le premier accord du navigateur pour le micro. Ce choix ne s'applique pas à la reconnaissance vocale du navigateur.",
+    audioInputDevice: "Micro {0}",
+    audioInputSaved: "Entrée enregistrée (nom pas encore visible)",
+    audioInputNone: "Aucune entrée audio trouvée dans le navigateur.",
+    audioInputUnsupported: "Ce navigateur ne donne pas la liste des entrées audio.",
+    audioInputFallback: "Entrée audio « {0} » introuvable : micro par défaut utilisé.",
     browserSpeechListening: "Écoute du micro (navigateur)…",
     browserSpeechDenied: "Micro refusé, ou reconnaissance vocale bloquée par le navigateur.",
     browserSpeechNoMic: "Aucun micro trouvé.",
@@ -653,6 +662,15 @@ const I18N = {
     micBrowserPopupPoint3: "Edge: Microsoft service, online by default (the sound goes to Microsoft). Chrome: Google service, online by default. Firefox 160 and later: on the computer, 40 languages, to turn on in Settings → AI Controls. Brave 1.100 and later: on the computer, English only for now, 700 MB model to download. Safari: Apple service.",
     micBrowserPopupPoint4: "The language comes from the 'Transcription language' setting. On 'Auto-detect', the browser language is used.",
     micBrowserPopupPoint5: "Open ComfyUI from 127.0.0.1 or localhost: a remote address needs HTTPS. If the browser refuses, the panel keeps the normal recording (Whisper or Parakeet).",
+    audioInput: "Audio input (microphone)",
+    audioInputAuto: "Automatic (Windows default)",
+    audioInputRefresh: "↻ Read the audio inputs again",
+    audioInputHint: "Windows audio inputs, used by the 🎙 button. The names appear after the browser allows the microphone once. This choice does not apply to the browser speech recognition.",
+    audioInputDevice: "Microphone {0}",
+    audioInputSaved: "Saved input (name not visible yet)",
+    audioInputNone: "No audio input found in the browser.",
+    audioInputUnsupported: "This browser does not list the audio inputs.",
+    audioInputFallback: "Audio input “{0}” not found: default microphone used.",
     browserSpeechListening: "Listening to the microphone (browser)…",
     browserSpeechDenied: "Microphone denied, or speech recognition blocked by the browser.",
     browserSpeechNoMic: "No microphone found.",
@@ -934,6 +952,8 @@ const state = {
   recognition: null,
   recFinalText: "",
   recStream: null,
+  recStreamDevice: "",
+  audioDevices: [],
   recTimer: null,
   serverLogTimer: null,
   recStart: 0,
@@ -1287,6 +1307,15 @@ function buildPanel() {
       <div class="tchat_comfy-cfg-hint" id="tchat_comfy-whisper-info"></div>
       <div class="tchat_comfy-settings-actions">
         <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-whisper-open" data-i18n="openWhisperFolder">📂 Ouvrir le dossier du modèle</button>
+      </div>
+      <label>
+        <span data-i18n="audioInput">Entrée audio (micro)</span>
+        <select id="tchat_comfy-cfg-audio-input"></select>
+      </label>
+      <div class="tchat_comfy-cfg-hint" data-i18n="audioInputHint">Entrées audio de Windows, choisies pour le bouton 🎙.</div>
+      <div class="tchat_comfy-cfg-hint" id="tchat_comfy-audio-input-hint"></div>
+      <div class="tchat_comfy-settings-actions">
+        <button type="button" class="tchat_comfy-btn" id="tchat_comfy-cfg-audio-input-refresh" data-i18n="audioInputRefresh">↻ Relire les entrées audio</button>
       </div>
       <label class="tchat_comfy-check">
         <input id="tchat_comfy-cfg-mic-browser" type="checkbox">
@@ -1770,6 +1799,15 @@ function bindEvents() {
   micBrowserPopup?.addEventListener("click", (event) => {
     if (event.target === micBrowserPopup) micBrowserPopup.classList.add("tchat_comfy-hidden");
   });
+  document.getElementById("tchat_comfy-cfg-audio-input")?.addEventListener("change", (event) => {
+    if (state.config) state.config.audio_input = event.target.value || "";
+  });
+  document.getElementById("tchat_comfy-cfg-audio-input-refresh")?.addEventListener("click", () => {
+    void refreshAudioDevices();
+  });
+  navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+    void refreshAudioDevices();
+  });
   const micBrowserSupported = Boolean(browserSpeechCtor());
   document.getElementById("tchat_comfy-mic-browser-avail")?.classList.toggle("tchat_comfy-hidden", !micBrowserSupported);
   document.getElementById("tchat_comfy-mic-browser-unavailable")?.classList.toggle("tchat_comfy-hidden", micBrowserSupported);
@@ -2232,6 +2270,7 @@ function fillSettings() {
   document.getElementById("tchat_comfy-cfg-whisper").value = state.config.transcribe_model;
   document.getElementById("tchat_comfy-cfg-language").value = state.config.transcribe_language;
   document.getElementById("tchat_comfy-cfg-mic-browser").checked = state.config.mic_browser === true;
+  void refreshAudioDevices();
 }
 
 function renderPromptOptions() {
@@ -2470,6 +2509,7 @@ async function saveSettings() {
   const previousCtx = Number(state.config.ctx_size);
   const previousMmproj = state.config.mmproj_offload !== false;
   const previousTranscribe = state.config.transcribe_model;
+  const previousAudioInput = String(state.config.audio_input || "");
   const patch = {
     language: document.getElementById("tchat_comfy-cfg-ui-lang").value,
     base_url: document.getElementById("tchat_comfy-cfg-url").value.trim(),
@@ -2497,6 +2537,7 @@ async function saveSettings() {
     transcribe_language: document.getElementById("tchat_comfy-cfg-language").value,
     mic_browser: document.getElementById("tchat_comfy-cfg-mic-browser").checked,
     transcribe_auto_unload: document.getElementById("tchat_comfy-cfg-autounload-stt").checked,
+    audio_input: document.getElementById("tchat_comfy-cfg-audio-input").value || "",
   };
   if (await saveConfig(patch)) {
     state.els.settings.classList.add("tchat_comfy-hidden");
@@ -2511,6 +2552,7 @@ async function saveSettings() {
       toast("success", t("settingsSaved"));
     }
     if (patch.transcribe_model !== previousTranscribe) void unloadTranscribeModel(patch.transcribe_model);
+    if ((patch.audio_input || "") !== previousAudioInput) releasePreparedMic();
     if (Number(patch.ctx_size) !== previousCtx) toast("warning", t("ctxRestartNeeded"));
     else if (patch.mmproj_offload !== previousMmproj) toast("warning", t("mmprojRestartNeeded"));
   }
@@ -3801,17 +3843,116 @@ function stopMicCapture() {
   capture.context.close?.().catch(() => {});
 }
 
+function selectedAudioInput() {
+  return String(state.config?.audio_input || "").trim();
+}
+
+function audioInputSupported() {
+  return Boolean(navigator.mediaDevices?.enumerateDevices);
+}
+
+// Windows audio inputs known to the browser: microphones, line in, USB, virtual cables.
+async function listAudioInputs() {
+  if (!audioInputSupported()) {
+    state.audioDevices = [];
+    return [];
+  }
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const seen = new Set();
+    const inputs = [];
+    for (const device of devices) {
+      if (device.kind !== "audioinput") continue;
+      const id = String(device.deviceId || "");
+      // Chrome adds "default" and "communications" aliases of the Windows default: skip them.
+      if (!id || id === "default" || id === "communications" || seen.has(id)) continue;
+      seen.add(id);
+      inputs.push({ id, label: String(device.label || "").trim() });
+    }
+    state.audioDevices = inputs;
+    return inputs;
+  } catch {
+    state.audioDevices = [];
+    return [];
+  }
+}
+
+function renderAudioInputOptions() {
+  const select = document.getElementById("tchat_comfy-cfg-audio-input");
+  if (!select) return;
+  const saved = selectedAudioInput();
+  const devices = state.audioDevices || [];
+  select.innerHTML = "";
+  const auto = el("option", null, t("audioInputAuto"));
+  auto.value = "";
+  select.appendChild(auto);
+  let found = false;
+  devices.forEach((device, index) => {
+    const option = el("option", null, device.label || t("audioInputDevice", index + 1));
+    option.value = device.id;
+    if (device.id === saved) found = true;
+    select.appendChild(option);
+  });
+  if (saved && !found) {
+    // Keep the saved choice visible until the labels arrive or the device comes back.
+    const unknown = el("option", null, t("audioInputSaved"));
+    unknown.value = saved;
+    select.appendChild(unknown);
+  }
+  select.value = saved;
+  select.disabled = !audioInputSupported();
+  const hint = document.getElementById("tchat_comfy-audio-input-hint");
+  if (hint) {
+    if (!audioInputSupported()) hint.textContent = t("audioInputUnsupported");
+    else if (!devices.length) hint.textContent = t("audioInputNone");
+    else hint.textContent = "";
+  }
+}
+
+async function refreshAudioDevices() {
+  await listAudioInputs();
+  renderAudioInputOptions();
+}
+
+async function openMicStream(deviceId) {
+  const base = { channelCount: 1, echoCancellation: true, noiseSuppression: true };
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: deviceId ? { ...base, deviceId: { exact: deviceId } } : base,
+    });
+  } catch (error) {
+    if (!deviceId) throw error;
+    // The chosen input is gone (unplugged, driver changed): keep the default microphone.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: base });
+    const known = (state.audioDevices || []).find((device) => device.id === deviceId);
+    toast("warning", t("audioInputFallback", known?.label || deviceId));
+    return stream;
+  }
+}
+
 // Open the mic a bit before recording: a fresh stream loses its first seconds.
 async function prepareMic() {
-  if (state.recStream && state.recStream.getAudioTracks().some((track) => track.readyState === "live")) {
-    armMicCapture(state.recStream);
-    return state.recStream;
+  const wanted = selectedAudioInput();
+  if (state.recStream && state.recStreamDevice === wanted) {
+    if (state.recStream.getAudioTracks().some((track) => track.readyState === "live")) {
+      armMicCapture(state.recStream);
+      return state.recStream;
+    }
+  }
+  if (state.recStream) {
+    // The chosen input changed: close the old stream before opening the new one.
+    stopMicCapture();
+    state.recStream.getTracks().forEach((track) => track.stop());
+    state.recStream = null;
+    state.recStreamDevice = "";
   }
   if (state.micPreparing) return state.micPreparing;
-  state.micPreparing = navigator.mediaDevices
-    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+  state.micPreparing = openMicStream(wanted)
     .then((stream) => {
+      state.recStreamDevice = wanted;
       armMicCapture(stream);
+      // The permission gives the real device names: read them again.
+      void refreshAudioDevices();
       return stream;
     })
     .finally(() => {

@@ -260,6 +260,8 @@ The 🎙 button records the microphone, then the server transcribes the audio lo
 
 Changing the transcription model in ⚙ unloads the old loaded model (route `/tchat_comfy/transcribe_unload`). The **Unload the audio transcription model automatically after each transcription** checkbox (off by default, `transcribe_auto_unload` in `config.json`, also in the chat bar as « Auto 🎙 ») frees the transcription model after each transcription; otherwise it stays in memory until ComfyUI restarts.
 
+In ⚙, the **Audio input (microphone)** list picks the Windows audio input used by the 🎙 button: *Automatic (Windows default)* by default, or an entry of the list (microphone, line in, USB interface, virtual cable). The choice is saved in `config.json` (`audio_input`). The **↻ Read the audio inputs again** button reads the list again, which also follows plugged or removed devices. The browser shows the input names only after the first microphone permission: before that, the list shows “Microphone 1, Microphone 2…”. If the chosen input disappears, the panel goes back to the default microphone and says so. This choice does not apply to the browser speech recognition, which always uses the Windows default microphone.
+
 The **Microphone: browser speech recognition** checkbox (off by default, `mic_browser` in `config.json`) only changes the 🎙 button: when ticked, it uses the browser speech recognition (Web Speech API) instead of sending a WAV to Whisper or Parakeet. Sounds from videos and graph media stay on Whisper or Parakeet. The microphone level and the silence stop do not apply in this mode. The **Limits and hints** button opens a pop-up, in the interface language, that explains the differences between Edge, Chrome, Firefox, Brave and Safari, the language used and the 127.0.0.1 or localhost requirement (HTTPS elsewhere). If the browser does not offer speech recognition, the panel keeps the normal recording.
 
 **Stop on silence** (off by default): with the option checked, recording stops after **2 seconds of silence**, then transcription, sending and the workflow follow without touching the keyboard.
@@ -339,6 +341,7 @@ The ⚙ button in the panel lets you change:
 | Use Fantastic (images, videos, audio from the workflow) | off | takes the media of a Fantastic H3 Prompt Builder / Media Loader after a run, for the next message |
 | Audio transcription model | `parakeet` | NVIDIA Parakeet TDT 0.6B v3 (`parakeet`); Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` |
 | Microphone: browser speech recognition | off | the 🎙 button uses the browser speech recognition instead of Whisper or Parakeet (microphone only) |
+| Audio input (microphone) | Automatic (Windows default) | Windows audio input used by the 🎙 button, picked from the browser input list (`audio_input`) |
 | Unload the audio transcription model automatically after each transcription | off | frees Whisper or Parakeet after each transcription (« Auto 🎙 » checkbox in the chat) |
 | Transcription language | Auto-detect | French, English, auto-detect, Spanish, German, Italian |
 

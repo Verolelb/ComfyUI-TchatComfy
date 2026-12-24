@@ -113,6 +113,7 @@ CONFIG_DEFAULTS = {
     "transcribe_audio": False,
     "mic_browser": False,
     "transcribe_auto_unload": False,
+    "audio_input": "",
     "language": "en",
 }
 
@@ -194,6 +195,7 @@ def load_config():
     config["omni_audio"] = config.get("omni_audio") is True
     config["transcribe_audio"] = config.get("transcribe_audio") is True
     config["mic_browser"] = config.get("mic_browser") is True
+    config["audio_input"] = str(config.get("audio_input") or "").strip()[:200]
     config["transcribe_auto_unload"] = config.get("transcribe_auto_unload") is True
     config["auto_mic_after_run"] = config.get("auto_mic_after_run") is True
     config["profile"] = _clean_profile(config.get("profile"))
@@ -217,6 +219,9 @@ def save_config(patch):
         if key not in patch:
             continue
         value = patch[key]
+        if key == "audio_input":
+            config[key] = str(value or "").strip()[:200]
+            continue
         if key == "profile":
             config[key] = _clean_profile(value)
             continue

@@ -258,6 +258,8 @@ Le bouton 🎙 enregistre le micro, puis le serveur transcrit l'audio localement
 
 Changer de modèle de transcription dans ⚙ décharge l'ancien modèle chargé (route `/tchat_comfy/transcribe_unload`). La case **Décharger automatiquement le modèle de transcription audio après chaque transcription** (désactivée par défaut, `transcribe_auto_unload` dans `config.json`, aussi dans la barre du chat sous « Auto 🎙 ») libère le modèle de transcription après chaque transcription ; sinon il reste en mémoire jusqu'au redémarrage de ComfyUI.
 
+Dans ⚙, la liste **Entrée audio (micro)** choisit l'entrée audio de Windows utilisée par le bouton 🎙 : *Automatique (valeur de Windows)* par défaut, ou une entrée de la liste (micro, entrée ligne, interface USB, câble virtuel). Le choix est enregistré dans `config.json` (`audio_input`). Le bouton **↻ Relire les entrées audio** relit la liste, qui suit aussi les appareils branchés ou retirés. Le navigateur n'affiche les noms des entrées qu'après le premier accord pour le micro : avant, la liste montre « Micro 1, Micro 2… ». Si l'entrée choisie disparaît, le panneau revient au micro par défaut et le signale. Ce choix ne s'applique pas à la reconnaissance vocale du navigateur, qui prend toujours le micro par défaut de Windows.
+
 La case **Micro : reconnaissance vocale du navigateur** (désactivée par défaut, `mic_browser` dans `config.json`) change seulement le bouton 🎙 : coché, il utilise la reconnaissance vocale du navigateur (Web Speech API) à la place de l'envoi d'un WAV à Whisper ou Parakeet. Les sons des vidéos et des médias du graphe restent sur Whisper ou Parakeet. Le niveau du micro et l'arrêt sur silence ne s'appliquent pas dans ce mode. Le bouton **Limites et indications** ouvre un pop-up, dans la langue de l'interface, qui explique les différences entre Edge, Chrome, Firefox, Brave et Safari, la langue utilisée et l'obligation de passer par 127.0.0.1 ou localhost (HTTPS ailleurs). Si le navigateur ne propose pas la reconnaissance vocale, le panneau garde l'enregistrement normal.
 
 **Arrêt sur silence** (désactivé par défaut) : avec l'option cochée, l'enregistrement s'arrête après **2 secondes de silence**, puis la transcription, l'envoi et le workflow s'enchaînent sans toucher au clavier.
@@ -337,6 +339,7 @@ Le bouton ⚙ du panneau permet de modifier :
 | Utiliser Fantastic (images, vidéos, audio du workflow) | désactivé | reprend les médias d'une node Fantastic H3 Prompt Builder / Media Loader après un run, pour le message suivant |
 | Modèle de transcription audio | `parakeet` | NVIDIA Parakeet TDT 0.6B v3 (`parakeet`) ; Whisper `tiny`, `base`, `small`, `medium`, `large-v3`, `large-v3-turbo` |
 | Micro : reconnaissance vocale du navigateur | désactivé | le bouton 🎙 utilise la reconnaissance vocale du navigateur à la place de Whisper ou Parakeet (micro seul) |
+| Entrée audio (micro) | Automatique (valeur de Windows) | entrée audio de Windows utilisée par le bouton 🎙, choisie dans la liste des entrées du navigateur (`audio_input`) |
 | Décharger automatiquement le modèle de transcription audio après chaque transcription | désactivé | libère Whisper ou Parakeet après chaque transcription (case « Auto 🎙 » dans le chat) |
 | Langue de la transcription | détection auto | français, anglais, détection auto, espagnol, allemand, italien |
 
