@@ -95,6 +95,13 @@ const I18N = {
     musicCannotCreate: "Impossible de créer la node Tchat Comfy Music Prompt.",
     musicNoInputs: "La node Tchat Comfy Music Prompt n'a pas d'entrée caption / lyrics.",
     musicNodeCreated: "Node Tchat Comfy Music Prompt créée dans le graphe : reliez caption et lyrics au workflow.",
+    musicTooLong: "Caption + paroles : {0} caractères (limite 4 096)",
+    musicNoSections: "Aucune balise de section ([Verse], [Chorus]…)",
+    musicChorusOnce: "Refrain écrit une seule fois : écrivez-le à chaque retour",
+    musicDuration: "Durée de la chanson (secondes)",
+    musicDurationHint: "De 10 à 600 s. Envoyée au profil Musique et liée à la node Tchat Comfy Music Prompt.",
+    musicDurationChatTitle: "Durée de la chanson (10 à 600 s) — liée aux options et à la node Tchat Comfy Music Prompt",
+    h3DurationChatTitle: "Durée vidéo H3 (4 à 15 s) — liée aux options et à la node Tchat Comfy Input",
     h3Duration: "Durée vidéo H3 (secondes)",
     h3DurationHint: "De 4 à 15 s. Envoyée aux profils vidéo H3 et vérifiée sur la réponse.",
     h3CheckTitle: "Contrôle H3 : {0} point(s) à vérifier",
@@ -519,6 +526,13 @@ const I18N = {
     musicCannotCreate: "Could not create the Tchat Comfy Music Prompt node.",
     musicNoInputs: "The Tchat Comfy Music Prompt node has no caption / lyrics input.",
     musicNodeCreated: "Tchat Comfy Music Prompt node created in the graph: connect caption and lyrics to the workflow.",
+    musicTooLong: "Caption + lyrics: {0} characters (limit 4,096)",
+    musicNoSections: "No section tag ([Verse], [Chorus]…)",
+    musicChorusOnce: "Chorus written only once: write it again each time it returns",
+    musicDuration: "Song duration (seconds)",
+    musicDurationHint: "From 10 to 600 s. Sent to the Music profile and linked to the Tchat Comfy Music Prompt node.",
+    musicDurationChatTitle: "Song duration (10 to 600 s) — linked to the options and to the Tchat Comfy Music Prompt node",
+    h3DurationChatTitle: "H3 video duration (4 to 15 s) — linked to the options and to the Tchat Comfy Input node",
     h3Duration: "H3 video duration (seconds)",
     h3DurationHint: "From 4 to 15 s. Sent to the H3 video profiles and checked on the answer.",
     h3CheckTitle: "H3 check: {0} point(s) to review",
@@ -1067,6 +1081,8 @@ function buildPanel() {
     <div class="tchat_comfy-model-row tchat_comfy-profile-row">
       <select id="tchat_comfy-profile" data-i18n-title="profileTitle"></select>
       <input id="tchat_comfy-style" type="text" spellcheck="false" data-i18n-placeholder="stylePlaceholder" data-i18n-title="styleTitle">
+      <input id="tchat_comfy-duration" type="number" min="4" max="15" step="1" inputmode="numeric" class="tchat_comfy-hidden" style="flex:0 0 72px; min-width:72px; text-align:center;" aria-label="Durée">
+      <span id="tchat_comfy-duration-unit" class="tchat_comfy-hidden" style="flex:0 0 auto; opacity:0.7;">s</span>
     </div>
     <div class="tchat_comfy-model-row tchat_comfy-prompt-row" id="tchat_comfy-prompt-row">
       <select id="tchat_comfy-prompt-select" data-i18n-title="promptSelectTitle"></select>
@@ -1234,6 +1250,11 @@ function buildPanel() {
         <span data-i18n="h3Duration">Durée vidéo H3 (secondes)</span>
         <input id="tchat_comfy-cfg-h3dur" type="number" min="4" max="15" step="1">
         <span class="tchat_comfy-cfg-hint" data-i18n="h3DurationHint">De 4 à 15 s. Envoyée aux profils vidéo H3 et vérifiée sur la réponse.</span>
+      </label>
+      <label>
+        <span data-i18n="musicDuration">Durée de la chanson (secondes)</span>
+        <input id="tchat_comfy-cfg-musicdur" type="number" min="10" max="600" step="1">
+        <span class="tchat_comfy-cfg-hint" data-i18n="musicDurationHint">De 10 à 600 s. Envoyée au profil Musique et liée à la node Tchat Comfy Music Prompt.</span>
       </label>
       <label>
         <span data-i18n="maxImagesLabel">Images maximum par message</span>
@@ -1435,6 +1456,7 @@ function collectElements() {
     promptSelect: byId("tchat_comfy-prompt-select"),
     profile: byId("tchat_comfy-profile"),
     style: byId("tchat_comfy-style"),
+    duration: byId("tchat_comfy-duration"),
     startServer: byId("tchat_comfy-start-server"),
     stopServer: byId("tchat_comfy-stop-server"),
     launch: byId("tchat_comfy-cfg-launch"),
@@ -1868,6 +1890,7 @@ function bindEvents() {
   els.unload.addEventListener("click", unloadModel);
   els.profile?.addEventListener("change", () => void changeProfile(els.profile.value));
   els.style?.addEventListener("change", () => void persistStyle());
+  els.duration?.addEventListener("change", () => void saveChatDuration());
 
   els.model.addEventListener("change", async () => {
     if (!state.config) return;
@@ -2252,7 +2275,8 @@ function fillSettings() {
   document.getElementById("tchat_comfy-cfg-temp").value = state.config.temperature;
   document.getElementById("tchat_comfy-cfg-maxtok").value = maxTokensValue();
   document.getElementById("tchat_comfy-cfg-nothink").checked = state.config.disable_thinking === true;
-  document.getElementById("tchat_comfy-cfg-h3dur").value = Math.max(4, Math.min(15, Math.round(Number(state.config.h3_duration) || 6)));
+  document.getElementById("tchat_comfy-cfg-h3dur").value = clampDuration(state.config.h3_duration, "h3");
+  document.getElementById("tchat_comfy-cfg-musicdur").value = clampDuration(state.config.music_duration, "music");
   document.getElementById("tchat_comfy-cfg-maximg").value = maxImages();
   document.getElementById("tchat_comfy-cfg-maxdoc").value = maxDocuments();
   document.getElementById("tchat_comfy-cfg-ctx").value = String(ctxSizeValue());
@@ -2402,6 +2426,7 @@ function syncProfileRow() {
   // Sound options only belong to the MiniMax H3 reference video profile.
   const omniRow = document.getElementById("tchat_comfy-omni-row");
   if (omniRow) omniRow.classList.toggle("tchat_comfy-hidden", profile !== "video_ref");
+  updateChatDurationField();
   renderPromptSelect();
 }
 
@@ -2519,7 +2544,8 @@ async function saveSettings() {
     temperature: Number(document.getElementById("tchat_comfy-cfg-temp").value),
     max_tokens: Math.max(256, Math.min(32768, Math.round(Number(document.getElementById("tchat_comfy-cfg-maxtok").value) || DEFAULT_MAX_TOKENS))),
     disable_thinking: document.getElementById("tchat_comfy-cfg-nothink").checked,
-    h3_duration: Math.max(4, Math.min(15, Math.round(Number(document.getElementById("tchat_comfy-cfg-h3dur").value) || 6))),
+    h3_duration: clampDuration(document.getElementById("tchat_comfy-cfg-h3dur").value, "h3"),
+    music_duration: clampDuration(document.getElementById("tchat_comfy-cfg-musicdur").value, "music"),
     max_images: Math.max(1, Math.min(64, Math.round(Number(document.getElementById("tchat_comfy-cfg-maximg").value) || MAX_IMAGES))),
     max_documents: Math.max(1, Math.min(30, Math.round(Number(document.getElementById("tchat_comfy-cfg-maxdoc").value) || MAX_DOCUMENTS))),
     ctx_size: Number(document.getElementById("tchat_comfy-cfg-ctx").value),
@@ -5049,6 +5075,7 @@ async function runMusicPrompt(text) {
   }
   captionWidget.value = song.caption;
   lyricsWidget.value = song.lyrics;
+  setNodeDuration(node, state.config?.music_duration, "music");
   await launchWorkflow(node);
 }
 
@@ -5756,36 +5783,92 @@ function base64FromArrayBuffer(arrayBuffer) {
   return btoa(binary);
 }
 
-function clampH3Duration(value) {
+const H3_DURATION_PROFILES = new Set([
+  "video",
+  "video_t2va",
+  "video_i2va",
+  "video_fl2va",
+  "video_l2va",
+  "video_ref",
+]);
+const DURATION_SPECS = {
+  h3: {
+    key: "h3_duration",
+    min: 4,
+    max: 15,
+    fallback: 6,
+    nodeType: "TchatComfyInput",
+    widget: "h3_duration",
+    cfgId: "tchat_comfy-cfg-h3dur",
+    titleKey: "h3DurationChatTitle",
+  },
+  music: {
+    key: "music_duration",
+    min: 10,
+    max: 600,
+    fallback: 60,
+    nodeType: MUSIC_NODE_TYPE,
+    widget: "duration",
+    cfgId: "tchat_comfy-cfg-musicdur",
+    titleKey: "musicDurationChatTitle",
+  },
+};
+
+function durationSpec(kind) {
+  return DURATION_SPECS[kind] || DURATION_SPECS.h3;
+}
+
+function clampDuration(value, kind = "h3") {
+  const spec = durationSpec(kind);
   const number = Math.round(Number(value));
-  if (!Number.isFinite(number)) return 6;
-  return Math.max(4, Math.min(15, number));
+  if (!Number.isFinite(number)) return spec.fallback;
+  return Math.max(spec.min, Math.min(spec.max, number));
+}
+
+function clampH3Duration(value) {
+  return clampDuration(value, "h3");
+}
+
+function durationKindForProfile(profile) {
+  if (profile === "music") return "music";
+  if (H3_DURATION_PROFILES.has(profile)) return "h3";
+  return "";
+}
+
+function durationNodes(kind = "h3") {
+  const type = durationSpec(kind).nodeType;
+  const graph = app.graph;
+  const nodes = graph?._nodes || graph?.nodes || [];
+  return nodes.filter((node) => (node?.type || node?.comfyClass) === type);
 }
 
 function tchatInputNodes() {
-  const graph = app.graph;
-  const nodes = graph?._nodes || graph?.nodes || [];
-  return nodes.filter((node) => (node?.type || node?.comfyClass) === "TchatComfyInput");
+  return durationNodes("h3");
 }
 
-function durationWidget(node) {
-  return node?.widgets?.find?.((widget) => widget.name === "h3_duration") || null;
+function durationWidget(node, kind = "h3") {
+  const name = durationSpec(kind).widget;
+  return node?.widgets?.find?.((widget) => widget.name === name) || null;
 }
 
 // The duration widget turned into an input and wired to another node.
-function linkedDurationInput(node) {
-  return (
-    (node?.inputs || []).find((item) => item?.name === "h3_duration" && item.link != null) || null
-  );
+function linkedDurationInput(node, kind = "h3") {
+  const name = durationSpec(kind).widget;
+  return (node?.inputs || []).find((item) => item?.name === name && item.link != null) || null;
 }
 
-function setNodeDuration(node, seconds) {
+function isDurationLinked(node, kind = "h3") {
+  return Boolean(linkedDurationInput(node, kind));
+}
+
+function setNodeDuration(node, seconds, kind = "h3") {
   // A linked duration comes from its source node: never overwrite it from the options.
-  if (linkedDurationInput(node)) return;
-  const widget = durationWidget(node);
+  if (linkedDurationInput(node, kind)) return;
+  const widget = durationWidget(node, kind);
   if (!widget) return;
-  const value = clampH3Duration(seconds);
-  node.__tchatDurationSeen = value;
+  const value = clampDuration(seconds, kind);
+  const seen = (node.__tchatDurationSeen = node.__tchatDurationSeen || {});
+  seen[kind] = value;
   if (widget.value === value) return;
   widget.value = value;
   if (Array.isArray(node.widgets_values)) {
@@ -5795,18 +5878,48 @@ function setNodeDuration(node, seconds) {
   node.graph?.setDirtyCanvas?.(true, true);
 }
 
-function syncDurationToNodes() {
-  const seconds = clampH3Duration(state.config?.h3_duration);
-  for (const node of tchatInputNodes()) setNodeDuration(node, seconds);
+function syncDurationToNodes(kind) {
+  const kinds = kind ? [kind] : Object.keys(DURATION_SPECS);
+  for (const key of kinds) {
+    const seconds = clampDuration(state.config?.[durationSpec(key).key], key);
+    for (const node of durationNodes(key)) setNodeDuration(node, seconds, key);
+  }
 }
 
-async function saveNodeDuration(value) {
-  const seconds = clampH3Duration(value);
-  if (state.config) state.config.h3_duration = seconds;
-  const input = document.getElementById("tchat_comfy-cfg-h3dur");
-  if (input) input.value = seconds;
-  syncDurationToNodes();
-  await saveConfig({ h3_duration: seconds });
+function updateChatDurationField() {
+  const input = state.els?.duration || document.getElementById("tchat_comfy-duration");
+  const unit = document.getElementById("tchat_comfy-duration-unit");
+  if (!input) return;
+  const kind = durationKindForProfile(activeProfile());
+  input.classList.toggle("tchat_comfy-hidden", !kind);
+  if (unit) unit.classList.toggle("tchat_comfy-hidden", !kind);
+  if (!kind) return;
+  const spec = durationSpec(kind);
+  input.min = String(spec.min);
+  input.max = String(spec.max);
+  input.title = t(spec.titleKey);
+  if (document.activeElement !== input) {
+    input.value = clampDuration(state.config?.[spec.key], kind);
+  }
+}
+
+async function saveNodeDuration(value, kind = "h3") {
+  const spec = durationSpec(kind);
+  const seconds = clampDuration(value, kind);
+  if (state.config) state.config[spec.key] = seconds;
+  const cfgInput = document.getElementById(spec.cfgId);
+  if (cfgInput) cfgInput.value = seconds;
+  updateChatDurationField();
+  syncDurationToNodes(kind);
+  await saveConfig({ [spec.key]: seconds });
+}
+
+async function saveChatDuration() {
+  const kind = durationKindForProfile(activeProfile());
+  if (!kind) return;
+  const input = state.els?.duration || document.getElementById("tchat_comfy-duration");
+  if (!input) return;
+  await saveNodeDuration(input.value, kind);
 }
 
 function graphNodeById(graph, id) {
@@ -5949,79 +6062,93 @@ function resolveNodeOutput(graph, nodeId, slot, depth, seen, instance) {
   return null;
 }
 
-function readNodeDurationFor(node) {
-  const input = linkedDurationInput(node);
+function readNodeDurationFor(node, kind = "h3") {
+  const input = linkedDurationInput(node, kind);
   if (input) {
     // Follow the wire upstream: primitive, math node or subgraph output.
     const value = resolveLinkValue(node.graph || app.graph, input.link, 0, new Set(), null);
-    return Number.isFinite(value) ? clampH3Duration(value) : null;
+    return Number.isFinite(value) ? clampDuration(value, kind) : null;
   }
-  const widget = durationWidget(node);
+  const widget = durationWidget(node, kind);
   if (!widget) return null;
-  return clampH3Duration(widget.value);
+  return clampDuration(widget.value, kind);
 }
 
-function readNodeDuration() {
-  for (const node of tchatInputNodes()) {
-    const value = readNodeDurationFor(node);
+function readNodeDuration(kind = "h3") {
+  for (const node of durationNodes(kind)) {
+    const value = readNodeDurationFor(node, kind);
     if (value !== null) return value;
   }
   return null;
 }
 
-// Read the duration set on the Tchat Comfy Input node and save it when it differs.
+// Read the duration set on the workflow node and save it when it differs.
 async function syncDurationFromNodes() {
-  const value = readNodeDuration();
-  if (value === null) return;
-  if (state.config && value === clampH3Duration(state.config.h3_duration)) return;
-  await saveNodeDuration(value);
+  for (const kind of Object.keys(DURATION_SPECS)) {
+    const spec = durationSpec(kind);
+    const value = readNodeDuration(kind);
+    if (value === null) continue;
+    if (state.config && value === clampDuration(state.config[spec.key], kind)) continue;
+    await saveNodeDuration(value, kind);
+  }
 }
 
 // Catches a change made in the node widget (or its linked source) even without a callback.
 function watchDurationWidgets() {
-  for (const node of tchatInputNodes()) {
-    const value = readNodeDurationFor(node);
-    if (value === null) continue;
-    if (node.__tchatDurationSeen === undefined) {
-      node.__tchatDurationSeen = value;
-      continue;
+  for (const kind of Object.keys(DURATION_SPECS)) {
+    const spec = durationSpec(kind);
+    for (const node of durationNodes(kind)) {
+      const value = readNodeDurationFor(node, kind);
+      if (value === null) continue;
+      const seen = (node.__tchatDurationSeen = node.__tchatDurationSeen || {});
+      if (seen[kind] === undefined) {
+        seen[kind] = value;
+        continue;
+      }
+      if (seen[kind] === value) continue;
+      seen[kind] = value;
+      if (value !== clampDuration(state.config?.[spec.key], kind)) void saveNodeDuration(value, kind);
     }
-    if (node.__tchatDurationSeen === value) continue;
-    node.__tchatDurationSeen = value;
-    if (value !== clampH3Duration(state.config?.h3_duration)) void saveNodeDuration(value);
   }
 }
 
-// Follow a duration saved by the server when the Tchat Comfy Input node ran.
+// Follow a duration saved by the server when the workflow node ran.
 async function refreshServerDuration() {
-  try {
-    const response = await api.fetchApi("/tchat_comfy/h3_duration", { cache: "no-store" });
-    if (!response.ok) return;
-    const data = await response.json();
-    const seconds = clampH3Duration(data.h3_duration);
-    if (state.config && seconds !== clampH3Duration(state.config.h3_duration)) {
-      state.config.h3_duration = seconds;
-      const input = document.getElementById("tchat_comfy-cfg-h3dur");
-      if (input) input.value = seconds;
+  for (const kind of Object.keys(DURATION_SPECS)) {
+    const spec = durationSpec(kind);
+    try {
+      const response = await api.fetchApi(`/tchat_comfy/${spec.key}`, { cache: "no-store" });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const seconds = clampDuration(data[spec.key], kind);
+      if (state.config) state.config[spec.key] = seconds;
+      const cfgInput = document.getElementById(spec.cfgId);
+      if (cfgInput) cfgInput.value = seconds;
+      for (const node of durationNodes(kind)) setNodeDuration(node, seconds, kind);
+    } catch {
+      /* keep the current duration */
     }
-    for (const node of tchatInputNodes()) setNodeDuration(node, seconds);
-  } catch {
-    /* keep the current duration */
   }
+  updateChatDurationField();
 }
 
 function bindDurationNode(node) {
-  if ((node?.type || node?.comfyClass) !== "TchatComfyInput") return;
-  const widget = durationWidget(node);
-  if (widget && !node.__tchatDurationBound) {
-    node.__tchatDurationBound = true;
+  const type = node?.type || node?.comfyClass;
+  const kind = type === "TchatComfyInput" ? "h3" : type === MUSIC_NODE_TYPE ? "music" : "";
+  if (!kind) return;
+  const spec = durationSpec(kind);
+  const widget = durationWidget(node, kind);
+  const bound = (node.__tchatDurationBound = node.__tchatDurationBound || {});
+  if (widget && !bound[kind]) {
+    bound[kind] = true;
     widget.callback = function (value) {
-      void saveNodeDuration(value);
+      void saveNodeDuration(value, kind);
     };
   }
-  const value = readNodeDurationFor(node);
-  if (value !== null) node.__tchatDurationSeen = node.__tchatDurationSeen ?? value;
-  if (state.config) setNodeDuration(node, state.config.h3_duration);
+  const value = readNodeDurationFor(node, kind);
+  const seen = (node.__tchatDurationSeen = node.__tchatDurationSeen || {});
+  if (value !== null) seen[kind] = seen[kind] ?? value;
+  if (state.config) setNodeDuration(node, state.config[spec.key], kind);
 }
 
 app.registerExtension({

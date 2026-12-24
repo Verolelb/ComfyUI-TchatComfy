@@ -25,7 +25,7 @@
    "outputs": [],
    "title": "Mode d'emploi",
    "widgets_values": [
-    "## Tchat Comfy - Musique (ACE Music V1 Flash + YuE2)\n\n**Profil du tchat : Musique**\n\n1. Écrivez votre demande dans le tchat, par exemple : `une ballade folk douce sur un ferry le matin`.\n2. Cliquez sur **Envoyer** : le tchat écrit la caption et les paroles dans le noeud **Tchat Comfy Music Prompt**.\n3. Le noeud **Tchat Comfy Music Prompt** donne `caption` et `lyrics` aux noeuds **AceMusicFlashGenerateABC**, **TextEncodeAceMusicFlash** et **YuE2EncodeAceMusicFlashAudioCodes**.\n4. Pour une chanson instrumentale, demandez-le dans le tchat : le bloc Lyrics reste vide.\n\n**Réglages**\n- Caption : genre, voix, BPM, tonalité, instruments, ambiance (toujours en anglais).\n- Lyrics : paroles avec `[Verse]` et `[Chorus]` sur leur propre ligne, dans la langue de la demande.\n- **Maximum duration (seconds)** : plafond de la chanson (600 s maximum). **Seed** change la chanson.\n- Les autres réglages (pas, échantillonneur, CFG) sont ceux du workflow d'origine.\n- Le fichier sort dans `output/audio/ace_music_flash_yue2_00001.flac`.\n\n**Modèles attendus** (dossier `models/checkpoints`)\n- `ace_music_v1_flash_int8_convrot.safetensors` (6,92 Go, Hugging Face Comfy-Org/ACE-Music-V1-Flash)\n- `yue2_3b_int8_convrot.safetensors` (3,69 Go, Hugging Face Comfy-Org/YuE2)"
+    "## Tchat Comfy - Musique (ACE Music V1 Flash + YuE2)\n\n**Profil du tchat : Musique**\n\n1. Écrivez votre demande dans le tchat, par exemple : `une ballade folk douce sur un ferry le matin`.\n2. Cliquez sur **Envoyer** : le tchat écrit la caption, les paroles et la durée dans le noeud **Tchat Comfy Music Prompt**.\n3. Le noeud **Tchat Comfy Music Prompt** donne `caption`, `lyrics` et `duration` aux noeuds **AceMusicFlashGenerateABC**, **TextEncodeAceMusicFlash** et **YuE2EncodeAceMusicFlashAudioCodes**.\n4. Le champ **Durée (s)** du tchat (profil Musique) est lié à l'option **Durée de la chanson** de ⚙ et au noeud. Réglez-la d'un endroit : les autres suivent.\n5. Pour une chanson instrumentale, demandez-le dans le tchat : les paroles ne contiennent que des balises de structure ([Intro], [Solo]…).\n\n**Réglages**\n- Caption : genre, voix, BPM, tonalité, instruments, ambiance (toujours en anglais).\n- Lyrics : paroles avec `[Verse 1 - ...]`, `[Chorus - ...]` sur leur propre ligne, dans la langue de la demande.\n- **Maximum duration (seconds)** : durée de la chanson, de 10 à 600 s (60 s par défaut). **Seed** change la chanson.\n- Si un autre noeud est branché sur `duration`, sa valeur est lue à la place et remonte au tchat après le run.\n- Les autres réglages (pas, échantillonneur, CFG) sont ceux du workflow d'origine.\n- Le fichier sort dans `output/audio/ace_music_flash_yue2_00001.flac`.\n\n**Modèles attendus** (dossier `models/checkpoints`)\n- `ace_music_v1_flash_int8_convrot.safetensors` (6,92 Go, Hugging Face Comfy-Org/ACE-Music-V1-Flash)\n- `yue2_3b_int8_convrot.safetensors` (3,69 Go, Hugging Face Comfy-Org/YuE2)"
    ],
    "color": "#432",
    "bgcolor": "#653"
@@ -195,6 +195,14 @@
      "widget": {
       "name": "lyrics"
      }
+    },
+    {
+     "name": "duration",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "duration"
+     }
     }
    ],
    "outputs": [
@@ -215,6 +223,14 @@
       8,
       16
      ]
+    },
+    {
+     "name": "duration",
+     "type": "FLOAT",
+     "links": [
+      4,
+      9
+     ]
     }
    ],
    "properties": {
@@ -222,56 +238,12 @@
    },
    "widgets_values": [
     "",
-    ""
+    "",
+    60
    ],
-   "title": "Caption et paroles (remplis par le tchat)",
+   "title": "Caption, paroles et durée (remplis par le tchat)",
    "color": "#234",
    "bgcolor": "#346"
-  },
-  {
-   "id": 4,
-   "type": "PrimitiveFloat",
-   "pos": [
-    -200,
-    1380
-   ],
-   "size": [
-    520,
-    80
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "properties": {
-    "Node name for S&R": "PrimitiveFloat"
-   },
-   "inputs": [
-    {
-     "localized_name": "value",
-     "name": "value",
-     "type": "FLOAT",
-     "widget": {
-      "name": "value"
-     },
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "FLOAT",
-     "name": "FLOAT",
-     "type": "FLOAT",
-     "slot_index": 0,
-     "links": [
-      4,
-      9
-     ]
-    }
-   ],
-   "title": "Maximum duration (seconds)",
-   "widgets_values": [
-    60
-   ]
   },
   {
    "id": 5,
@@ -1292,8 +1264,8 @@
   ],
   [
    4,
-   4,
-   0,
+   30,
+   2,
    6,
    3,
    "FLOAT"
@@ -1332,8 +1304,8 @@
   ],
   [
    9,
-   4,
-   0,
+   30,
+   2,
    7,
    3,
    "FLOAT"

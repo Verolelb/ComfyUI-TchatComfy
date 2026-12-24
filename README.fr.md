@@ -182,7 +182,7 @@ Une deuxième ligne en haut du panneau, sous le libellé **Choisissez votre prof
 | Vidéo H3 · FL2VA | même chose, guide réduit au mode FL2VA seul : la première et la dernière image sont fournies |
 | Vidéo H3 · L2VA | même chose, guide réduit au mode L2VA seul : la dernière image est fournie |
 | Vidéo H3 réf | une réécriture MiniMax H3 en mode référence complète avec ses six sections, construite avec les deux guides de `guides/` ; images de référence et images extraites d'une vidéo restent bien séparées |
-| Musique | une caption en anglais (genre, voix, BPM, tonalité, instruments, ambiance) et les paroles pour ACE Music V1 Flash + YuE2, au format `Caption:` puis `Lyrics:` ; les paroles restent dans la langue de la demande, ou vides pour une chanson instrumentale |
+| Musique | une caption en anglais (genre, voix, BPM, tonalité, instruments, ambiance) et les paroles pour ACE Music V1 Flash + YuE2, au format `Caption:` puis `Lyrics:` ; les paroles restent dans la langue de la demande, avec balises de section et notes d'arrangement (`[Verse 1 - ...]`, `[Chorus - ...]`), refrain réécrit à chaque retour, et seulement des balises pour un instrumental |
 
 Chaque profil garde son propre texte de style dans `config.json` (`profile_styles`). Avec les profils texte, image, musique ou vidéo H3, les prompts système nommés en haut du panneau ne s'appliquent pas.
 
@@ -192,7 +192,9 @@ Les guides sont de simples fichiers Markdown dans `guides/` : remplace-les pour 
 
 Après chaque réponse d'un profil vidéo H3, le serveur contrôle le prompt : champs obligatoires et leur ordre, ligne d'alignement du mode, libellés `<Picture N>`, `<Subject N>`, `<Video N>` et `<Audio N>` définis dans `subject_definitions`, type de tâche du résumé, et heures des plans par rapport à la durée. Les points à vérifier s'affichent sous la réponse.
 
-Avec le profil Musique, le serveur contrôle la présence des blocs `Caption:` et `Lyrics:` et une caption non vide ; les points à vérifier s'affichent sous la réponse. Au lancement, le panneau écrit la caption et les paroles dans la node **Tchat Comfy Music Prompt** du graphe (`caption` et `lyrics`). Si la réponse n'a pas de bloc `Caption:`, le workflow n'est pas lancé et un message le dit.
+Avec le profil Musique, le serveur contrôle la présence des blocs `Caption:` et `Lyrics:`, une caption non vide, la limite de 4 096 caractères caption + paroles, la présence de balises de section et un refrain écrit à chaque retour ; les points à vérifier s'affichent sous la réponse. La durée de la chanson est envoyée au modèle pour calibrer le nombre de paroles. Au lancement, le panneau écrit la caption, les paroles et la durée dans la node **Tchat Comfy Music Prompt** du graphe (`caption`, `lyrics`, `duration`). Si la réponse n'a pas de bloc `Caption:`, le workflow n'est pas lancé et un message le dit.
+
+Quand un profil Musique ou H3 est choisi, un champ **Durée (s)** apparaît dans le tchat à côté du style. Il est lié à l'option de ⚙ et au champ de durée de la node du workflow : changer l'un met les autres à jour. Si un lien est branché sur le champ de durée de la node, c'est la valeur de la source qui est lue et renvoyée au tchat après le run.
 
 ## Fantastic Loader
 
@@ -324,7 +326,8 @@ Le bouton ⚙ du panneau permet de modifier :
 | Prompt système | prompt Tchat Comfy | jusqu'à **128 000 caractères** |
 | Température | `0.8` | créativité du modèle |
 | Tokens maximum par réponse | `8192` | longueur maximale d'une réponse, de 256 à 32768 |
-| Durée vidéo H3 | `6` | de 4 à 15 s ; envoyée aux profils vidéo H3 et vérifiée sur la réponse ; le champ **Video duration (s)** de la node Tchat Comfy Input y est relié |
+| Durée vidéo H3 | `6` | de 4 à 15 s ; envoyée aux profils vidéo H3 et vérifiée sur la réponse ; reliée au champ **Durée (s)** du tchat (profils H3) et au champ **Video duration (s)** de la node Tchat Comfy Input |
+| Durée de la chanson | `60` | de 10 à 600 s ; envoyée au profil Musique et liée au champ **Durée (s)** du tchat (profil Musique) et au champ **Maximum duration (seconds)** de la node Tchat Comfy Music Prompt |
 | Images maximum par message | `12` | de 1 à 64 |
 | Documents maximum par message | `3` | de 1 à 30 ; chaque document reste limité à 20 Mo et 60 000 caractères |
 | Contexte du serveur | `65536` (64k) | 64k / 32k / 16k ; appliqué au prochain démarrage du serveur |
@@ -358,7 +361,7 @@ Une valeur déjà enregistrée n'est jamais écrasée : venant d'une version ant
 ## Node et workflow
 
 - La node **Tchat Comfy Prompt** (catégorie `Tchat Comfy`) expose une entrée `prompt` multiligne et une sortie `STRING` nommée `prompt`.
-- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne, `caption` et `lyrics`, et deux sorties `STRING` du même nom, pour le workflow ACE Music V1 Flash + YuE2.
+- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne `caption` et `lyrics`, une entrée `duration` (10 à 600 s), et trois sorties du même nom (`STRING`, `STRING`, `FLOAT`), pour le workflow ACE Music V1 Flash + YuE2.
 - `⚡ Run` écrit le prompt dans la node (ou la caption et les paroles dans la node Musique avec le profil Musique), puis met le workflow en file comme le bouton Run de ComfyUI.
 - Avec le lancement automatique, la même chose se produit dès la fin du streaming, sans clic.
 - `⏹` coupe la génération en cours ; utilisé alors que rien n'est en génération, il interrompt le workflow en train de tourner.

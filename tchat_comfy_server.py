@@ -93,6 +93,7 @@ CONFIG_DEFAULTS = {
         "music": "",
     },
     "h3_duration": 6,
+    "music_duration": 60,
     "max_images": 12,
     "max_documents": 3,
     "hf_token": "",
@@ -201,6 +202,7 @@ def load_config():
     config["profile"] = _clean_profile(config.get("profile"))
     config["profile_styles"] = _clean_styles(config.get("profile_styles"))
     config["h3_duration"] = _clean_duration(config.get("h3_duration"))
+    config["music_duration"] = _clean_music_duration(config.get("music_duration"))
     for key, ceiling in (("max_images", 64), ("max_documents", 30)):
         try:
             config[key] = max(1, min(ceiling, int(round(float(config.get(key) or CONFIG_DEFAULTS[key])))))
@@ -235,6 +237,9 @@ def save_config(patch):
             continue
         if key == "h3_duration":
             config[key] = _clean_duration(value)
+            continue
+        if key == "music_duration":
+            config[key] = _clean_music_duration(value)
             continue
         if key == "bg_scope":
             value = str(value or "").strip().lower()
@@ -299,6 +304,8 @@ VIDEO_PROFILES = ("video",) + tuple(VIDEO_MODE_PROFILES) + ("video_ref",)
 _STYLE_LIMIT = 300
 _H3_DURATION_MIN = 4
 _H3_DURATION_MAX = 15
+_MUSIC_DURATION_MIN = 10
+_MUSIC_DURATION_MAX = 600
 
 
 def _clean_duration(value):
@@ -306,6 +313,13 @@ def _clean_duration(value):
         return max(_H3_DURATION_MIN, min(_H3_DURATION_MAX, int(round(float(value)))))
     except (TypeError, ValueError):
         return CONFIG_DEFAULTS["h3_duration"]
+
+
+def _clean_music_duration(value):
+    try:
+        return max(_MUSIC_DURATION_MIN, min(_MUSIC_DURATION_MAX, int(round(float(value)))))
+    except (TypeError, ValueError):
+        return CONFIG_DEFAULTS["music_duration"]
 
 
 def _clean_profile(value):
@@ -352,7 +366,7 @@ PROFILE_MUSIC_PROMPT = """You are an expert songwriter and music prompt writer. 
 Output format:
 - Reply with ONLY these two blocks, in this exact order, and nothing else:
 Caption:
-<one paragraph in English>
+<one paragraph or a list of tags in English>
 
 Lyrics:
 <the words of the song>
@@ -360,15 +374,21 @@ Lyrics:
 - No preamble, no explanation, no markdown fences, no questions.
 
 Caption:
-- Always in English, one single paragraph: genre and sub-genre, lead vocal and voice type (or "instrumental"), tempo in BPM, key, main instruments, mood and era or production style.
-- Describe only what the song sounds like. Do not put the lyrics in the caption.
-- Keep it concrete and under 80 words.
+- Always in English. One short paragraph or a comma-separated list of tags, about 30 to 600 characters (a median song description is about 350 characters). Include, in order of effect: genre and sub-genre, lead vocal and voice type (or "instrumental"), main instruments, mood and energy, production style, tempo in BPM.
+- Describe what a listener hears. Name the sound, not a reference artist. Do not put the lyrics in the caption.
+- Avoid contradictions such as "slow and high-energy". For an instrumental song, write "instrumental" in the caption.
+- Caption and lyrics together must stay under 4,096 characters.
 
 Lyrics:
 - Write the lyrics in the language of the user's message, unless the user asks for another language. Any lyrics the user gives stay verbatim.
-- Put structure tags in square brackets on their own lines: [Intro], [Verse], [Pre-Chorus], [Chorus], [Bridge], [Outro]. Repeat [Chorus] after each verse when the song has a chorus.
-- Keep the lines short and singable. No title, no artist name, no comments, no explanation of the song.
-- When the user wants an instrumental song, leave nothing after "Lyrics:".
+- Put structure tags in square brackets on their own lines: [Intro], [Verse 1], [Verse 2], [Pre-Chorus], [Chorus], [Post-Chorus], [Bridge], [Instrumental Break], [Guitar Solo], [Final Chorus], [Outro].
+- Add a short arrangement note after a dash on the main tags: [Verse 1 - Soft female vocal, piano only], [Chorus - Full Band, Stacked Harmonies]. Use notes to say who sings, which instruments play, and where the drums or a solo come in.
+- Number repeated verses ([Verse 1], [Verse 2]) and write the chorus words in full each time the chorus returns: the model sings only what is written.
+- A section tag with no lines below it is an instrumental passage: use it for solos, breaks and instrumental songs.
+- For an instrumental song, leave no sung words but keep structure tags with arrangement notes, one per line, to set the order of the sections, for example [Intro - ...], [Groove - ...], [Solo - ...], [Outro - ...].
+- Write background vocals and ad-libs in parentheses: (oh yeah). Write vocalizations out: Aaaaah, Na na na.
+- Keep lines singable: one phrase per line, similar lengths inside a section, no very long lines. No title, no artist name, no comments, no emoji.
+- Match the amount of lyrics to the target duration: a 3-minute pop song has about two verses, a pre-chorus, two or three choruses and a bridge. Lyrics that are too long are rushed; lyrics that are too short leave long instrumental parts.
 - When the user wants a short song or a jingle, write short lyrics that fit the requested length.
 
 Rules:
@@ -433,6 +453,11 @@ TARGET_DURATION_INSTRUCTION = (
     "Target video duration: {seconds} seconds. The whole timeline must fit {seconds} seconds: "
     "the last shot starts before {seconds} seconds, and any duration value written in an alignment "
     "instruction (the S.SS mark) is {seconds}.00."
+)
+MUSIC_DURATION_INSTRUCTION = (
+    "Target song duration: {seconds} seconds. Write about as many lyrics as fit this duration: "
+    "do not write too many lines (they would be rushed) nor too few (long instrumental parts). "
+    "For an instrumental song, keep only the structure tags with arrangement notes."
 )
 
 
@@ -570,8 +595,16 @@ def _profile_prompt(profile):
     return _PROFILE_PROMPT_CACHE[profile]
 
 
-def _with_duration_reminder(messages, profile, duration):
-    """Repeat the target duration in the last user message for the base H3 profiles."""
+def _with_duration_reminder(messages, profile, duration, music_duration=None):
+    """Repeat the target duration in the last user message for the base H3 and Music profiles."""
+    if profile == "music":
+        music_seconds = int(_clean_music_duration(music_duration))
+        reminder = (
+            "Durée cible de la chanson : %d secondes. Écris assez de paroles pour cette durée "
+            "(ni trop longues, ni trop courtes). Pour un instrumental, garde seulement les "
+            "balises de structure avec leurs notes d'arrangement." % music_seconds
+        )
+        return _append_user_reminder(messages, reminder)
     if profile not in VIDEO_MODE_PROFILES:
         return messages
     seconds = int(_clean_duration(duration))
@@ -592,6 +625,11 @@ def _with_duration_reminder(messages, profile, duration):
             "le dernier plan commence avant %d secondes et aucun plan ne porte "
             "d'heure à %d secondes ou après." % (seconds, seconds, seconds, seconds)
         )
+    return _append_user_reminder(messages, reminder)
+
+
+def _append_user_reminder(messages, reminder):
+    """Add a short reminder at the end of the last user message."""
     for index in range(len(messages) - 1, -1, -1):
         message = messages[index]
         if not isinstance(message, dict) or message.get("role") != "user":
@@ -616,6 +654,10 @@ def _system_prompt_for(profile, style, config):
     if profile in VIDEO_PROFILES:
         prompt = prompt + "\n\n" + TARGET_DURATION_INSTRUCTION.format(
             seconds=_clean_duration(config.get("h3_duration"))
+        )
+    elif profile == "music":
+        prompt = prompt + "\n\n" + MUSIC_DURATION_INSTRUCTION.format(
+            seconds=_clean_music_duration(config.get("music_duration"))
         )
     style = _clean_style(style)
     if style:
@@ -1722,7 +1764,12 @@ def _split_music_output(text):
     return caption, lyrics
 
 
-def _check_music_output(text):
+_MUSIC_SECTION_RE = re.compile(r"(?m)^\s*\[([^\]\r\n]+)\]")
+_MUSIC_CHORUS_RE = re.compile(r"(?i)^\s*(?:final\s+)?chorus\b")
+_MUSIC_VERSE_RE = re.compile(r"(?i)^\s*verse\b")
+
+
+def _check_music_output(text, duration=None):
     """Check a song answer against the Music profile format; returns short warning codes."""
     text = (text or "").strip()
     if not text:
@@ -1735,6 +1782,17 @@ def _check_music_output(text):
         warnings.append({"code": "musicEmptyCaption", "value": ""})
     if lyrics is None:
         warnings.append({"code": "musicMissingLyrics", "value": ""})
+    if caption is not None and lyrics is not None:
+        total = len(caption) + len(lyrics)
+        if total > 4096:
+            warnings.append({"code": "musicTooLong", "value": "%d / 4096" % total})
+        tags = _MUSIC_SECTION_RE.findall(lyrics)
+        if lyrics.strip() and not tags:
+            warnings.append({"code": "musicNoSections", "value": ""})
+        chorus_count = sum(1 for tag in tags if _MUSIC_CHORUS_RE.match(tag))
+        verse_count = sum(1 for tag in tags if _MUSIC_VERSE_RE.match(tag))
+        if chorus_count == 1 and verse_count >= 2:
+            warnings.append({"code": "musicChorusOnce", "value": ""})
     return warnings
 
 
@@ -1789,6 +1847,12 @@ async def tchat_comfy_input_media(request):
 async def tchat_comfy_h3_duration(request):
     """Current H3 video duration, so the panel follows a value set by a linked node."""
     return web.json_response({"h3_duration": _clean_duration(load_config().get("h3_duration"))})
+
+
+@routes.get("/tchat_comfy/music_duration")
+async def tchat_comfy_music_duration(request):
+    """Current song duration, so the panel follows a value set by a linked node."""
+    return web.json_response({"music_duration": _clean_music_duration(load_config().get("music_duration"))})
 
 
 @routes.post("/tchat_comfy/input_media")
@@ -2088,6 +2152,17 @@ def capture_tchat_input_bundle(bundle):
             if int(load_config().get("h3_duration") or 0) != seconds:
                 save_config({"h3_duration": seconds})
     _capture_h3_bundle(bundle, _TCHAT_CAPTURE, _TCHAT_LOCK)
+
+
+def capture_music_duration(duration):
+    """Save the song duration the Tchat Comfy Music Prompt node really ran with."""
+    try:
+        seconds = int(round(float(duration)))
+    except (TypeError, ValueError):
+        return
+    if _MUSIC_DURATION_MIN <= seconds <= _MUSIC_DURATION_MAX:
+        if int(load_config().get("music_duration") or 0) != seconds:
+            save_config({"music_duration": seconds})
 
 
 _H3_ITEMS_CACHE = {}
@@ -3558,12 +3633,14 @@ async def tchat_comfy(request):
         if web_enabled:
             system_prompt = (system_prompt + "\n\n" + WEB_SYSTEM_HINT).strip()
         duration = _clean_duration(config.get("h3_duration"))
+        music_duration = _clean_music_duration(config.get("music_duration"))
         conversation = (
             ([{"role": "system", "content": system_prompt}] if system_prompt else [])
             + _with_duration_reminder(
                 _with_style_reminder(messages, style if _profile_prompt(profile) is not None else ""),
                 profile,
                 duration,
+                music_duration,
             )
         )
 
@@ -3601,7 +3678,7 @@ async def tchat_comfy(request):
                         {"tchat_comfy_event": "h3_check", "profile": profile, "warnings": warnings},
                     )
             elif profile == "music":
-                warnings = _check_music_output("".join(collected))
+                warnings = _check_music_output("".join(collected), music_duration)
                 if warnings:
                     await _write_event(
                         response,

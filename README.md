@@ -184,7 +184,7 @@ A second row at the top of the panel, under the **Choose your profile** label, p
 | H3 video · FL2VA | same, guide reduced to the FL2VA mode only: first and last frames supplied |
 | H3 video · L2VA | same, guide reduced to the L2VA mode only: last frame supplied |
 | H3 reference video | one MiniMax H3 full-reference rewrite with its six sections, built with both guides in `guides/`; reference pictures and frames extracted from a video stay clearly separate |
-| Music | one caption in English (genre, vocal, BPM, key, instruments, mood) and the lyrics for ACE Music V1 Flash + YuE2, in the `Caption:` then `Lyrics:` format; lyrics stay in the language of the request, or empty for an instrumental song |
+| Music | one caption in English (genre, vocal, BPM, key, instruments, mood) and the lyrics for ACE Music V1 Flash + YuE2, in the `Caption:` then `Lyrics:` format; lyrics stay in the language of the request, with section tags and arrangement notes (`[Verse 1 - ...]`, `[Chorus - ...]`), the chorus written again each time, and tags only for an instrumental song |
 
 Each profile keeps its own style text in `config.json` (`profile_styles`). With the text, image, music or H3 video profiles, the named system prompts at the top of the panel do not apply.
 
@@ -194,7 +194,9 @@ The guides are plain Markdown files in `guides/`: replace them to follow a newer
 
 After each answer of an H3 video profile, the server checks the prompt: required fields and their order, the alignment line of the mode, `<Picture N>`, `<Subject N>`, `<Video N>` and `<Audio N>` labels defined in `subject_definitions`, the summary task type, and the shot times against the duration. Points to review appear under the answer.
 
-With the Music profile, the server checks that the `Caption:` and `Lyrics:` blocks are present and the caption is not empty; points to review appear under the answer. At run time, the panel writes the caption and lyrics into the graph's **Tchat Comfy Music Prompt** node (`caption` and `lyrics`). If the answer has no `Caption:` block, the workflow is not launched and a message says so.
+With the Music profile, the server checks that the `Caption:` and `Lyrics:` blocks are present, the caption is not empty, caption + lyrics stay under 4,096 characters, section tags are present and the chorus is written again each time it returns; points to review appear under the answer. The song duration is sent to the model to size the lyrics. At run time, the panel writes the caption, lyrics and duration into the graph's **Tchat Comfy Music Prompt** node (`caption`, `lyrics`, `duration`). If the answer has no `Caption:` block, the workflow is not launched and a message says so.
+
+When a Music or H3 profile is selected, a **Duration (s)** field appears in the chat next to the style. It is linked to the ⚙ option and to the duration field of the workflow node: changing one updates the others. If a link is wired into the duration field of the node, the source value is read and sent back to the chat after the run.
 
 ## Fantastic Loader
 
@@ -326,7 +328,8 @@ The ⚙ button in the panel lets you change:
 | System prompt | Tchat Comfy prompt | up to **128,000 characters** |
 | Temperature | `0.8` | model creativity |
 | Maximum tokens per answer | `8192` | longest answer allowed, from 256 to 32768 |
-| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer; the **Video duration (s)** field of the Tchat Comfy Input node is linked to it |
+| H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer; linked to the **Duration (s)** field of the chat (H3 profiles) and to the **Video duration (s)** field of the Tchat Comfy Input node |
+| Song duration | `60` | from 10 to 600 s; sent to the Music profile and linked to the **Duration (s)** field of the chat (Music profile) and to the **Maximum duration (seconds)** field of the Tchat Comfy Music Prompt node |
 | Maximum images per message | `12` | from 1 to 64 |
 | Maximum documents per message | `3` | from 1 to 30; each document stays limited to 20 MB and 60,000 characters |
 | Server context | `65536` (64k) | 64k / 32k / 16k; applied the next time the server starts |
@@ -360,7 +363,7 @@ A value that is already saved is never overwritten: coming from an earlier versi
 ## Node and workflow
 
 - The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and a `STRING` output named `prompt`.
-- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs, `caption` and `lyrics`, and two `STRING` outputs of the same name, for the ACE Music V1 Flash + YuE2 workflow.
+- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs `caption` and `lyrics`, a `duration` input (10 to 600 s), and three outputs of the same name (`STRING`, `STRING`, `FLOAT`), for the ACE Music V1 Flash + YuE2 workflow.
 - `⚡ Run` writes the prompt into the node (or the caption and lyrics into the Music node with the Music profile), then queues the workflow like ComfyUI's Run button.
 - With automatic run on, the same happens at the end of streaming, without a click.
 - `⏹` stops the current generation; used while nothing is generating, it interrupts the running workflow.

@@ -191,21 +191,40 @@ class TchatComfyMusicPrompt(io.ComfyNode):
             category="Tchat Comfy",
             description=(
                 "Song caption and lyrics sent from the Tchat Comfy chat panel (Music profile). "
-                "Connect caption and lyrics to the ACE Music V1 Flash + YuE2 workflow."
+                "Connect caption, lyrics and duration to the ACE Music V1 Flash + YuE2 workflow."
             ),
             inputs=[
                 io.String.Input("caption", multiline=True, default=""),
                 io.String.Input("lyrics", multiline=True, default=""),
+                io.Float.Input(
+                    "duration",
+                    default=60,
+                    min=10,
+                    max=600,
+                    step=1,
+                    display_name="Maximum duration (seconds)",
+                    tooltip=(
+                        "Song length in seconds, from 10 to 600. "
+                        "Linked to the song duration option of the Tchat Comfy panel."
+                    ),
+                ),
             ],
             outputs=[
                 io.String.Output(display_name="caption"),
                 io.String.Output(display_name="lyrics"),
+                io.Float.Output(display_name="duration"),
             ],
         )
 
     @classmethod
-    def execute(cls, caption, lyrics) -> io.NodeOutput:
-        return io.NodeOutput(caption, lyrics)
+    def execute(cls, caption, lyrics, duration=60) -> io.NodeOutput:
+        try:
+            from .tchat_comfy_server import capture_music_duration
+
+            capture_music_duration(duration)
+        except Exception:  # noqa: BLE001 - never break the workflow run
+            pass
+        return io.NodeOutput(caption, lyrics, duration)
 
 
 class TchatComfyExtension(ComfyExtension):
