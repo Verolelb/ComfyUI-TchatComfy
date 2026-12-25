@@ -72,6 +72,8 @@ const I18N = {
       "Oui : le modèle audio/vidéo (Gemma 4) réglé dans ⚙ reçoit le son joint et répond, même si « Transcrire le son » est sur non. Non : le son passe par Whisper si « Transcrire le son » est coché, sinon il n'est pas envoyé.",
     omniNone: "Aucun (modèle principal seul)",
     openModels: "📂 Ouvrir le dossier",
+    openExamplesTitle: "Ouvrir le dossier des workflows exemples",
+    openExamplesLabel: "Workflows exemples",
     openModelsFailed: "Impossible d'ouvrir le dossier : {0}",
     omniRouting: "Médias vidéo/audio détectés : réponse par {0}",
     chooseProfile: "Choisissez votre profil",
@@ -508,6 +510,8 @@ const I18N = {
       "Yes: the audio/video model (Gemma 4) set in ⚙ receives the attached sound and answers, even when “Transcribe the sound” is off. No: the sound goes through Whisper when “Transcribe the sound” is checked, otherwise it is not sent.",
     omniNone: "None (main model only)",
     openModels: "📂 Open folder",
+    openExamplesTitle: "Open the example workflows folder",
+    openExamplesLabel: "Example workflows",
     openModelsFailed: "Could not open the folder: {0}",
     omniRouting: "Video/audio media found: answering with {0}",
     chooseProfile: "Choose your profile",
@@ -1093,6 +1097,10 @@ function buildPanel() {
       <input id="tchat_comfy-style" type="text" spellcheck="false" data-i18n-placeholder="stylePlaceholder" data-i18n-title="styleTitle">
       <input id="tchat_comfy-duration" type="number" min="4" max="15" step="1" inputmode="numeric" class="tchat_comfy-hidden" style="flex:0 0 72px; min-width:72px; text-align:center;" aria-label="Durée">
       <span id="tchat_comfy-duration-unit" class="tchat_comfy-hidden" style="flex:0 0 auto; opacity:0.7;">s</span>
+      <span class="tchat_comfy-examples-wrap" style="position:relative; display:inline-flex; margin-left:auto;">
+        <span class="tchat_comfy-examples-label" data-i18n="openExamplesLabel" style="position:absolute; right:0; bottom:calc(100% + 3px); font-size:9px; line-height:1; letter-spacing:0.02em; color:var(--tchat_comfy-muted); opacity:0.8; white-space:nowrap; pointer-events:none;">Workflows exemples</span>
+        <button type="button" class="tchat_comfy-icon-btn tchat_comfy-examples-btn" id="tchat_comfy-open-examples" data-i18n-title="openExamplesTitle">📁</button>
+      </span>
     </div>
     <div class="tchat_comfy-model-row tchat_comfy-prompt-row" id="tchat_comfy-prompt-row">
       <select id="tchat_comfy-prompt-select" data-i18n-title="promptSelectTitle"></select>
@@ -1743,6 +1751,7 @@ function bindEvents() {
     applyPromptName(name);
   });
   document.getElementById("tchat_comfy-cfg-open-models").addEventListener("click", openModelsFolder);
+  document.getElementById("tchat_comfy-open-examples").addEventListener("click", openExamplesFolder);
   document.getElementById("tchat_comfy-cfg-setup-open").addEventListener("click", () => openSetup());
   document.getElementById("tchat_comfy-setup-close").addEventListener("click", closeSetup);
   document.getElementById("tchat_comfy-setup-close-bottom").addEventListener("click", closeSetup);
@@ -2276,6 +2285,20 @@ async function openModelsFolder() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ models_dir: state.config?.models_dir || "" }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+  } catch (error) {
+    toast("error", t("openModelsFailed", error.message || error));
+  }
+}
+
+async function openExamplesFolder() {
+  try {
+    const response = await api.fetchApi("/tchat_comfy/open_folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ examples: true }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || response.statusText);

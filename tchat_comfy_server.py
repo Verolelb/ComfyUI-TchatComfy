@@ -2936,7 +2936,7 @@ def _foreground_explorer_window(existing, folder_name):
 
 @routes.post("/tchat_comfy/open_folder")
 async def tchat_comfy_open_folder(request):
-    """Open the models folder (or the folder given in ``path``) in the file browser."""
+    """Open the models folder, the examples folder or the folder given in ``path``."""
     config = load_config()
     try:
         payload = await request.json()
@@ -2944,7 +2944,9 @@ async def tchat_comfy_open_folder(request):
         payload = {}
     if not isinstance(payload, dict):
         payload = {}
-    if payload.get("path"):
+    if payload.get("examples"):
+        folder = os.path.join(_NODE_DIR, "examples")
+    elif payload.get("path"):
         folder = str(payload.get("path") or "").strip()
     else:
         folder = str(payload.get("models_dir") or config.get("models_dir") or "").strip()
