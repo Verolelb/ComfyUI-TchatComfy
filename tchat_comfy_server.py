@@ -418,6 +418,7 @@ Lyrics:
 
 Caption:
 - Always in English. One short paragraph or a comma-separated list of tags, about 30 to 600 characters (a median song description is about 350 characters). Include, in order of effect: genre and sub-genre, lead vocal and voice type (or "instrumental"), main instruments, mood and energy, production style, tempo in BPM.
+- When the lyrics are not in English, name the sung language in the caption (for example "Japanese-language vocals").
 - Describe what a listener hears. Name the sound, not a reference artist. Do not put the lyrics in the caption.
 - Avoid contradictions such as "slow and high-energy". For an instrumental song, write "instrumental" in the caption.
 - Caption and lyrics together must stay under 4,096 characters.

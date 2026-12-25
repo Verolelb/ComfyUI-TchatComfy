@@ -195,7 +195,7 @@ Une deuxième ligne en haut du panneau, sous le libellé **Choisissez votre prof
 | Vidéo H3 · FL2VA | même chose, guide réduit au mode FL2VA seul : la première et la dernière image sont fournies |
 | Vidéo H3 · L2VA | même chose, guide réduit au mode L2VA seul : la dernière image est fournie |
 | Vidéo H3 réf | une réécriture MiniMax H3 en mode référence complète avec ses six sections, construite avec les deux guides de `guides/` ; images de référence et images extraites d'une vidéo restent bien séparées |
-| Musique | une caption en anglais (genre, voix, BPM, tonalité, instruments, ambiance) et les paroles pour ACE Music V1 Flash + YuE2, au format `Caption:` puis `Lyrics:` ; les paroles restent dans la langue de la demande, avec balises de section et notes d'arrangement (`[Verse 1 - ...]`, `[Chorus - ...]`), refrain réécrit à chaque retour, et seulement des balises pour un instrumental |
+| Musique | une caption en anglais (genre, voix, BPM, tonalité, instruments, ambiance) et les paroles pour ACE Music V1 Flash (seul ou avec YuE2), au format `Caption:` puis `Lyrics:` ; les paroles restent dans la langue de la demande, avec balises de section et notes d'arrangement (`[Verse 1 - ...]`, `[Chorus - ...]`), refrain réécrit à chaque retour, et seulement des balises pour un instrumental |
 
 Chaque profil garde son propre texte de style dans `config.json` (`profile_styles`). Avec les profils texte, image, musique ou vidéo H3, les prompts système nommés en haut du panneau ne s'appliquent pas.
 
@@ -232,12 +232,13 @@ Les entrées s'ajoutent avec le bouton `+` de chaque groupe, comme sur MiniMax H
 
 ## Exemples de workflows
 
-Le dossier `examples/` contient cinq workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page) : la vue s'ouvre ajustée à tout le graphe.
+Le dossier `examples/` contient six workflows prêts à l'emploi. Ils n'utilisent que les nodes de ComfyUI et les nodes **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** et **Tchat Comfy Input**. Ouvrez le fichier JSON dans ComfyUI (menu Workflow, ou glissez-le sur la page) : la vue s'ouvre ajustée à tout le graphe.
 
 | Fichier | Profil du tchat | Ce qu'il fait |
 |---|---|---|
 | `image_moss_image.json` | Image | Image MOSS-Image : le tchat écrit le prompt. Une image de référence peut partir au tchat. |
 | `audio_ace_music_flash_yue2.json` | Musique | Chanson ACE Music V1 Flash + YuE2 : le tchat écrit la caption et les paroles. |
+| `audio_ace_music_flash.json` | Musique | Chanson ACE Music V1 Flash seul (sans YuE2) : le tchat écrit la caption et les paroles. |
 | `video_minimax_h3_t2va.json` | Vidéo T2VA | MiniMax H3 texte vers vidéo, avec le son. |
 | `video_minimax_h3_i2va.json` | Vidéo I2VA | MiniMax H3 image vers vidéo : l'image est la première image. |
 | `video_minimax_h3_ref2va.json` | Vidéo Ref | MiniMax H3 avec image de référence (`<Picture 1>`). |
@@ -377,7 +378,7 @@ Une valeur déjà enregistrée n'est jamais écrasée : venant d'une version ant
 ## Node et workflow
 
 - La node **Tchat Comfy Prompt** (catégorie `Tchat Comfy`) expose une entrée `prompt` multiligne et trois sorties : `prompt` (`STRING`), `duration` (`INT`, l'option **Durée vidéo H3** du panneau, de 4 à 15 s) et `seed` (`INT`, l'option **Seed de Tchat Comfy Prompt** : valeur fixe, ou nouveau tirage à chaque run en Aléatoire).
-- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne `caption` et `lyrics`, une entrée `duration` (10 à 600 s), et trois sorties : `caption` (`STRING`), `lyrics` (`STRING`) et `duration` (`FLOAT`), pour le workflow ACE Music V1 Flash + YuE2.
+- La node **Tchat Comfy Music Prompt** (catégorie `Tchat Comfy`) expose deux entrées multiligne `caption` et `lyrics`, une entrée `duration` (10 à 600 s), et trois sorties : `caption` (`STRING`), `lyrics` (`STRING`) et `duration` (`FLOAT`), pour les workflows ACE Music V1 Flash (seul ou avec YuE2).
 - La node **Tchat Comfy Input** (catégorie `Tchat Comfy`) porte les médias du graphe vers le chat : entrées `images`, `videos`, `video_audios` et `audios`, ajoutées avec le bouton `+` de chaque groupe ; aucune sortie.
 - `⚡ Run` écrit le prompt dans la node (ou la caption et les paroles dans la node Musique avec le profil Musique), puis met le workflow en file comme le bouton Run de ComfyUI.
 - Avec le lancement automatique, la même chose se produit dès la fin du streaming, sans clic.

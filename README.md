@@ -195,7 +195,7 @@ A second row at the top of the panel, under the **Choose your profile** label, p
 | H3 video · FL2VA | same, guide reduced to the FL2VA mode only: first and last frames supplied |
 | H3 video · L2VA | same, guide reduced to the L2VA mode only: last frame supplied |
 | H3 reference video | one MiniMax H3 full-reference rewrite with its six sections, built with both guides in `guides/`; reference pictures and frames extracted from a video stay clearly separate |
-| Music | one caption in English (genre, vocal, BPM, key, instruments, mood) and the lyrics for ACE Music V1 Flash + YuE2, in the `Caption:` then `Lyrics:` format; lyrics stay in the language of the request, with section tags and arrangement notes (`[Verse 1 - ...]`, `[Chorus - ...]`), the chorus written again each time, and tags only for an instrumental song |
+| Music | one caption in English (genre, vocal, BPM, key, instruments, mood) and the lyrics for ACE Music V1 Flash (alone or with YuE2), in the `Caption:` then `Lyrics:` format; lyrics stay in the language of the request, with section tags and arrangement notes (`[Verse 1 - ...]`, `[Chorus - ...]`), the chorus written again each time, and tags only for an instrumental song |
 
 Each profile keeps its own style text in `config.json` (`profile_styles`). With the text, image, music or H3 video profiles, the named system prompts at the top of the panel do not apply.
 
@@ -232,12 +232,13 @@ Inputs are added with the `+` button of each group, like on MiniMax H3 Reference
 
 ## Example workflows
 
-The `examples/` folder holds five ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page): the view opens fitted to the whole graph.
+The `examples/` folder holds six ready-to-use workflows. They use only ComfyUI nodes plus the **Tchat Comfy Prompt**, **Tchat Comfy Music Prompt** and **Tchat Comfy Input** nodes. Open the JSON file in ComfyUI (Workflow menu, or drag it onto the page): the view opens fitted to the whole graph.
 
 | File | Chat profile | What it does |
 |---|---|---|
 | `image_moss_image.json` | Image | MOSS-Image picture: the chat writes the prompt. A reference picture can be sent to the chat. |
 | `audio_ace_music_flash_yue2.json` | Music | ACE Music V1 Flash + YuE2 song: the chat writes the caption and the lyrics. |
+| `audio_ace_music_flash.json` | Music | ACE Music V1 Flash alone (no YuE2) song: the chat writes the caption and the lyrics. |
 | `video_minimax_h3_t2va.json` | Video T2VA | MiniMax H3 text to video, with sound. |
 | `video_minimax_h3_i2va.json` | Video I2VA | MiniMax H3 image to video: the picture is the first frame. |
 | `video_minimax_h3_ref2va.json` | Video Ref | MiniMax H3 with a reference picture (`<Picture 1>`). |
@@ -377,7 +378,7 @@ A value that is already saved is never overwritten: coming from an earlier versi
 ## Node and workflow
 
 - The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and three outputs: `prompt` (`STRING`), `duration` (`INT`, the **H3 video duration** set in the panel, 4 to 15 s) and `seed` (`INT`, the **Seed of Tchat Comfy Prompt** option: fixed value, or a new draw at each run in Randomize mode).
-- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs `caption` and `lyrics`, a `duration` input (10 to 600 s), and three outputs: `caption` (`STRING`), `lyrics` (`STRING`) and `duration` (`FLOAT`), for the ACE Music V1 Flash + YuE2 workflow.
+- The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs `caption` and `lyrics`, a `duration` input (10 to 600 s), and three outputs: `caption` (`STRING`), `lyrics` (`STRING`) and `duration` (`FLOAT`), for the ACE Music V1 Flash workflows (alone or with YuE2).
 - The **Tchat Comfy Input** node (category `Tchat Comfy`) carries the graph media to the chat: `images`, `videos`, `video_audios` and `audios` inputs, added with the `+` button of each group; no output.
 - `⚡ Run` writes the prompt into the node (or the caption and lyrics into the Music node with the Music profile), then queues the workflow like ComfyUI's Run button.
 - With automatic run on, the same happens at the end of streaming, without a click.
