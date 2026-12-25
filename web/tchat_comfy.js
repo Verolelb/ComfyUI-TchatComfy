@@ -4693,6 +4693,15 @@ async function stopCurrent() {
 
 async function streamChat(assistant, modelOverride) {
   if (!state.config) await loadConfig();
+  // Save a duration typed in the chat field before the server reads it for the answer.
+  const durationKind = durationKindForProfile(activeProfile());
+  if (state.config && durationKind) {
+    const durationInput = state.els?.duration || document.getElementById("tchat_comfy-duration");
+    const spec = durationSpec(durationKind);
+    if (durationInput && clampDuration(durationInput.value, durationKind) !== clampDuration(state.config[spec.key], durationKind)) {
+      await saveNodeDuration(durationInput.value, durationKind);
+    }
+  }
   if (!state.config) {
     assistant.error = true;
     assistant.content = t("lmStudioDown");

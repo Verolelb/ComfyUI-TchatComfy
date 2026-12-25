@@ -431,7 +431,7 @@ Lyrics:
 - For an instrumental song, leave no sung words but keep structure tags with arrangement notes, one per line, to set the order of the sections, for example [Intro - ...], [Groove - ...], [Solo - ...], [Outro - ...].
 - Write background vocals and ad-libs in parentheses: (oh yeah). Write vocalizations out: Aaaaah, Na na na.
 - Keep lines singable: one phrase per line, similar lengths inside a section, no very long lines. No title, no artist name, no comments, no emoji.
-- Match the amount of lyrics to the target duration: a 3-minute pop song has about two verses, a pre-chorus, two or three choruses and a bridge. Lyrics that are too long are rushed; lyrics that are too short leave long instrumental parts.
+- Fit the lyrics to the target duration: one sung line lasts about 3 to 5 seconds. Count every sung line, repeated sections included: a 60-second song takes about 12 to 15 short lines, and a 3-minute song about 36 to 45 lines (for example two verses, a pre-chorus, two or three choruses and a bridge). Lyrics that are too long are rushed; lyrics that are too short leave long instrumental parts.
 - When the user wants a short song or a jingle, write short lyrics that fit the requested length.
 
 Rules:
@@ -497,10 +497,19 @@ TARGET_DURATION_INSTRUCTION = (
     "the last shot starts before {seconds} seconds, and any duration value written in an alignment "
     "instruction (the S.SS mark) is {seconds}.00."
 )
+def _music_line_counts(seconds):
+    """Rough range of sung lines (3 to 5 seconds per line) that fit a song duration."""
+    seconds = int(_clean_music_duration(seconds))
+    low = max(2, int(round(seconds / 5.0)))
+    high = max(low + 1, int(round(seconds / 4.0)))
+    return low, high
+
+
 MUSIC_DURATION_INSTRUCTION = (
-    "Target song duration: {seconds} seconds. Write about as many lyrics as fit this duration: "
-    "do not write too many lines (they would be rushed) nor too few (long instrumental parts). "
-    "For an instrumental song, keep only the structure tags with arrangement notes."
+    "Target song duration: {seconds} seconds. The lyrics must fit this duration: one sung line "
+    "lasts about 3 to 5 seconds, so write about {lines_low} to {lines_high} sung lines in total, "
+    "repeats included. For a short song, use fewer sections. For an instrumental song, keep only "
+    "the structure tags with arrangement notes."
 )
 
 
@@ -642,10 +651,13 @@ def _with_duration_reminder(messages, profile, duration, music_duration=None):
     """Repeat the target duration in the last user message for the base H3 and Music profiles."""
     if profile == "music":
         music_seconds = int(_clean_music_duration(music_duration))
+        lines_low, lines_high = _music_line_counts(music_seconds)
         reminder = (
-            "Durée cible de la chanson : %d secondes. Écris assez de paroles pour cette durée "
-            "(ni trop longues, ni trop courtes). Pour un instrumental, garde seulement les "
-            "balises de structure avec leurs notes d'arrangement." % music_seconds
+            "Durée cible de la chanson : %d secondes. Les paroles doivent tenir dans ces %d secondes : "
+            "une ligne chantée dure environ 3 à 5 secondes, donc écris en tout environ %d à %d lignes "
+            "chantées, sections répétées comprises. Pour une chanson courte, mets moins de sections. "
+            "Pour un instrumental, garde seulement les balises de structure avec leurs notes d'arrangement."
+            % (music_seconds, music_seconds, lines_low, lines_high)
         )
         return _append_user_reminder(messages, reminder)
     if profile not in VIDEO_MODE_PROFILES:
@@ -699,8 +711,10 @@ def _system_prompt_for(profile, style, config):
             seconds=_clean_duration(config.get("h3_duration"))
         )
     elif profile == "music":
+        music_seconds = _clean_music_duration(config.get("music_duration"))
+        lines_low, lines_high = _music_line_counts(music_seconds)
         prompt = prompt + "\n\n" + MUSIC_DURATION_INSTRUCTION.format(
-            seconds=_clean_music_duration(config.get("music_duration"))
+            seconds=int(music_seconds), lines_low=lines_low, lines_high=lines_high
         )
     style = _clean_style(style)
     if style:
