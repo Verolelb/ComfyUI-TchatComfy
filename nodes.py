@@ -13,25 +13,29 @@ class TchatComfyPrompt(io.ComfyNode):
             description=(
                 "Prompt sent from the Tchat Comfy chat panel. "
                 "The chat's RUN button fills this widget and queues the workflow. "
-                "The duration output gives the H3 video duration set in the panel."
+                "The duration output gives the H3 video duration set in the panel. "
+                "The seed output gives the seed set in the panel (fixed or random)."
             ),
             inputs=[io.String.Input("prompt", multiline=True, default="")],
             outputs=[
                 io.String.Output(display_name="prompt"),
                 io.Int.Output(display_name="duration"),
+                io.Int.Output(display_name="seed"),
             ],
         )
 
     @classmethod
     def execute(cls, prompt) -> io.NodeOutput:
         duration = 6
+        seed = 0
         try:
-            from .tchat_comfy_server import current_h3_duration
+            from .tchat_comfy_server import current_h3_duration, current_seed
 
             duration = current_h3_duration()
+            seed = current_seed()
         except Exception:  # noqa: BLE001 - never break the workflow run
             pass
-        return io.NodeOutput(prompt, duration)
+        return io.NodeOutput(prompt, duration, seed)
 
 
 def _sorted_group(group):

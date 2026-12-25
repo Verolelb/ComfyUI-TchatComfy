@@ -94,6 +94,8 @@ CONFIG_DEFAULTS = {
     },
     "h3_duration": 6,
     "music_duration": 60,
+    "seed": 0,
+    "seed_mode": "randomize",
     "max_images": 12,
     "max_documents": 3,
     "hf_token": "",
@@ -203,6 +205,8 @@ def load_config():
     config["profile_styles"] = _clean_styles(config.get("profile_styles"))
     config["h3_duration"] = _clean_duration(config.get("h3_duration"))
     config["music_duration"] = _clean_music_duration(config.get("music_duration"))
+    config["seed"] = _clean_seed(config.get("seed"))
+    config["seed_mode"] = _clean_seed_mode(config.get("seed_mode"))
     for key, ceiling in (("max_images", 64), ("max_documents", 30)):
         try:
             config[key] = max(1, min(ceiling, int(round(float(config.get(key) or CONFIG_DEFAULTS[key])))))
@@ -240,6 +244,12 @@ def save_config(patch):
             continue
         if key == "music_duration":
             config[key] = _clean_music_duration(value)
+            continue
+        if key == "seed":
+            config[key] = _clean_seed(value)
+            continue
+        if key == "seed_mode":
+            config[key] = _clean_seed_mode(value)
             continue
         if key == "bg_scope":
             value = str(value or "").strip().lower()
@@ -306,6 +316,7 @@ _H3_DURATION_MIN = 4
 _H3_DURATION_MAX = 15
 _MUSIC_DURATION_MIN = 10
 _MUSIC_DURATION_MAX = 600
+_SEED_MAX = 4294967295
 
 
 def _clean_duration(value):
@@ -325,6 +336,33 @@ def _clean_music_duration(value):
 def current_h3_duration():
     """H3 video duration set in the panel, in seconds."""
     return _clean_duration(load_config().get("h3_duration"))
+
+
+def _clean_seed(value):
+    try:
+        return max(0, min(_SEED_MAX, int(round(float(value)))))
+    except (TypeError, ValueError):
+        return CONFIG_DEFAULTS["seed"]
+
+
+def _clean_seed_mode(value):
+    name = str(value or "").strip().lower()
+    return "fixed" if name in ("fixed", "fixe", "fix") else "randomize"
+
+
+def current_seed():
+    """Seed of the Tchat Comfy Prompt node: a fixed value or a new random value each run."""
+    import random
+
+    config = load_config()
+    if _clean_seed_mode(config.get("seed_mode")) == "fixed":
+        return _clean_seed(config.get("seed"))
+    seed = random.randint(0, _SEED_MAX)
+    try:
+        save_config({"seed": seed})
+    except OSError:
+        pass
+    return seed
 
 
 def _clean_profile(value):
@@ -1858,6 +1896,15 @@ async def tchat_comfy_h3_duration(request):
 async def tchat_comfy_music_duration(request):
     """Current song duration, so the panel follows a value set by a linked node."""
     return web.json_response({"music_duration": _clean_music_duration(load_config().get("music_duration"))})
+
+
+@routes.get("/tchat_comfy/seed")
+async def tchat_comfy_seed(request):
+    """Saved seed and mode, so the panel shows the seed used by the last run."""
+    config = load_config()
+    return web.json_response(
+        {"seed": _clean_seed(config.get("seed")), "seed_mode": _clean_seed_mode(config.get("seed_mode"))}
+    )
 
 
 @routes.post("/tchat_comfy/input_media")

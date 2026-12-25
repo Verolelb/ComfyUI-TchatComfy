@@ -60,7 +60,7 @@ The ACE Music example workflow: **Tchat Comfy Music Prompt** sends the caption, 
 - Token counter **cumulative over the whole conversation**, with the prompt / answer breakdown on hover.
 - ⏹ button to stop the running answer or the workflow it started.
 - ⏏ button to **unload the model** from memory, whatever the server, with an option to unload it automatically after every answer.
-- **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`. Its `duration` (`INT`) output gives the **H3 video duration** option to the graph.
+- **Tchat Comfy Prompt** node: receives the chat prompt and outputs it as a `STRING`. Its `duration` (`INT`) output gives the **H3 video duration** option to the graph. Its `seed` (`INT`) output gives the seed option (fixed or random).
 - **Tchat Comfy Music Prompt** node: receives the song caption, the lyrics and the duration from the chat (Music profile) and outputs them as `caption` (`STRING`), `lyrics` (`STRING`) and `duration` (`FLOAT`).
 - `⚡ Run` button: writes the prompt into the node, then runs the workflow, exactly like ComfyUI's Run button.
 - `Start Server` button at the top of the panel: starts the model server's `.bat` set in ⚙, then reloads the model list. When the server answers, the button turns green and shows **Server running**. If you send a message while the server is not started, an alert tells you to click it.
@@ -247,6 +247,7 @@ Each workflow has a **Mode d'emploi** note in the graph (in French): steps, mode
 - Model names are the official ones. Pick your own in the loader nodes if needed.
 - For a reference picture or a first frame, tick **Use the Tchat Comfy input node** in the panel: the picture from the **Load Image** node goes with your message.
 - For H3, set the duration (4 to 15 s) in the **Duration (s)** field of the chat (or the **H3 video duration** option of ⚙): the `duration` output of the **Tchat Comfy Prompt** node drives the video length. The prompt and the video length then match.
+- For the seed: connect the `seed` output of the **Tchat Comfy Prompt** node to the `noise_seed` input of the **RandomNoise** node. Set the **Seed of Tchat Comfy Prompt** option of ⚙ to **Fixed** (same seed at each run) or **Randomize** (new seed at each run, written into the **Seed value** option).
 - The examples have no LoRA: they work with the base model. Add a turbo LoRA and lower the steps to go faster (see the graph note).
 
 ## Images: background and size
@@ -341,6 +342,8 @@ The ⚙ button in the panel lets you change:
 | Maximum tokens per answer | `8192` | longest answer allowed, from 256 to 32768 |
 | H3 video duration | `6` | from 4 to 15 s; sent to the H3 video profiles and checked on the answer; linked to the **Duration (s)** field of the chat (H3 profiles) and to the `duration` output of the Tchat Comfy Prompt node |
 | Song duration | `60` | from 10 to 600 s; sent to the Music profile and linked to the **Duration (s)** field of the chat (Music profile) and to the **Maximum duration (seconds)** field of the Tchat Comfy Music Prompt node |
+| Seed of Tchat Comfy Prompt | `Randomize` | **Fixed** (same seed at each run) or **Randomize** (new seed at each run); `seed` output of the Tchat Comfy Prompt node, to connect to the graph seed |
+| Seed value | `0` | from 0 to 4,294,967,295; in Randomize mode, it takes the value of the last drawn seed |
 | Maximum images per message | `12` | from 1 to 64 |
 | Maximum documents per message | `3` | from 1 to 30; each document stays limited to 20 MB and 60,000 characters |
 | Server context | `65536` (64k) | 64k / 32k / 16k; applied the next time the server starts |
@@ -373,7 +376,7 @@ A value that is already saved is never overwritten: coming from an earlier versi
 
 ## Node and workflow
 
-- The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and two outputs: `prompt` (`STRING`) and `duration` (`INT`, the **H3 video duration** set in the panel, 4 to 15 s).
+- The **Tchat Comfy Prompt** node (category `Tchat Comfy`) exposes a multiline `prompt` input and three outputs: `prompt` (`STRING`), `duration` (`INT`, the **H3 video duration** set in the panel, 4 to 15 s) and `seed` (`INT`, the **Seed of Tchat Comfy Prompt** option: fixed value, or a new draw at each run in Randomize mode).
 - The **Tchat Comfy Music Prompt** node (category `Tchat Comfy`) exposes two multiline inputs `caption` and `lyrics`, a `duration` input (10 to 600 s), and three outputs: `caption` (`STRING`), `lyrics` (`STRING`) and `duration` (`FLOAT`), for the ACE Music V1 Flash + YuE2 workflow.
 - The **Tchat Comfy Input** node (category `Tchat Comfy`) carries the graph media to the chat: `images`, `videos`, `video_audios` and `audios` inputs, added with the `+` button of each group; no output.
 - `⚡ Run` writes the prompt into the node (or the caption and lyrics into the Music node with the Music profile), then queues the workflow like ComfyUI's Run button.

@@ -104,6 +104,11 @@ const I18N = {
     h3DurationChatTitle: "Durée vidéo H3 (4 à 15 s) — liée aux options et à la sortie duration de la node Tchat Comfy Prompt",
     h3Duration: "Durée vidéo H3 (secondes)",
     h3DurationHint: "De 4 à 15 s. Envoyée aux profils vidéo H3 et vérifiée sur la réponse.",
+    seedMode: "Seed de Tchat Comfy Prompt",
+    seedModeHint: "Sortie seed de la node Tchat Comfy Prompt. Aléatoire : nouveau seed à chaque run. Fixe : même seed à chaque run.",
+    seedValue: "Valeur du seed",
+    seedRandomize: "Aléatoire",
+    seedFixed: "Fixe",
     h3CheckTitle: "Contrôle H3 : {0} point(s) à vérifier",
     h3MissingField: "Champ absent : {0}",
     h3Order: "Champs dans le mauvais ordre : {0}",
@@ -535,6 +540,11 @@ const I18N = {
     h3DurationChatTitle: "H3 video duration (4 to 15 s) — linked to the options and to the duration output of the Tchat Comfy Prompt node",
     h3Duration: "H3 video duration (seconds)",
     h3DurationHint: "From 4 to 15 s. Sent to the H3 video profiles and checked on the answer.",
+    seedMode: "Seed of Tchat Comfy Prompt",
+    seedModeHint: "Seed output of the Tchat Comfy Prompt node. Random: a new seed at each run. Fixed: the same seed at each run.",
+    seedValue: "Seed value",
+    seedRandomize: "Randomize",
+    seedFixed: "Fixed",
     h3CheckTitle: "H3 check: {0} point(s) to review",
     h3MissingField: "Missing field: {0}",
     h3Order: "Fields in the wrong order: {0}",
@@ -1250,6 +1260,18 @@ function buildPanel() {
         <span data-i18n="h3Duration">Durée vidéo H3 (secondes)</span>
         <input id="tchat_comfy-cfg-h3dur" type="number" min="4" max="15" step="1">
         <span class="tchat_comfy-cfg-hint" data-i18n="h3DurationHint">De 4 à 15 s. Envoyée aux profils vidéo H3 et vérifiée sur la réponse.</span>
+      </label>
+      <label>
+        <span data-i18n="seedMode">Seed de Tchat Comfy Prompt</span>
+        <select id="tchat_comfy-cfg-seedmode">
+          <option value="randomize" data-i18n="seedRandomize">Aléatoire</option>
+          <option value="fixed" data-i18n="seedFixed">Fixe</option>
+        </select>
+        <span class="tchat_comfy-cfg-hint" data-i18n="seedModeHint">Sortie seed de la node Tchat Comfy Prompt. Aléatoire : nouveau seed à chaque run. Fixe : même seed à chaque run.</span>
+      </label>
+      <label>
+        <span data-i18n="seedValue">Valeur du seed</span>
+        <input id="tchat_comfy-cfg-seed" type="number" min="0" max="4294967295" step="1">
       </label>
       <label>
         <span data-i18n="musicDuration">Durée de la chanson (secondes)</span>
@@ -1993,6 +2015,7 @@ function openSettings() {
   // A duration changed in the Tchat Comfy Input node reaches the options too.
   void syncDurationFromNodes();
   fillSettings();
+  void refreshServerSeed();
   loadPrompts();
   void loadWhisperInfo();
 }
@@ -2261,6 +2284,18 @@ async function openModelsFolder() {
   }
 }
 
+const SEED_MAX = 4294967295;
+
+function clampSeed(value) {
+  const number = Math.round(Number(value));
+  if (!Number.isFinite(number)) return 0;
+  return Math.max(0, Math.min(SEED_MAX, number));
+}
+
+function seedModeValue() {
+  return state.config?.seed_mode === "fixed" ? "fixed" : "randomize";
+}
+
 function fillSettings() {
   if (!state.config || !document.getElementById("tchat_comfy-cfg-url")) {
     syncH3Checkboxes();
@@ -2276,6 +2311,8 @@ function fillSettings() {
   document.getElementById("tchat_comfy-cfg-maxtok").value = maxTokensValue();
   document.getElementById("tchat_comfy-cfg-nothink").checked = state.config.disable_thinking === true;
   document.getElementById("tchat_comfy-cfg-h3dur").value = clampDuration(state.config.h3_duration, "h3");
+  document.getElementById("tchat_comfy-cfg-seedmode").value = seedModeValue();
+  document.getElementById("tchat_comfy-cfg-seed").value = clampSeed(state.config.seed);
   document.getElementById("tchat_comfy-cfg-musicdur").value = clampDuration(state.config.music_duration, "music");
   document.getElementById("tchat_comfy-cfg-maximg").value = maxImages();
   document.getElementById("tchat_comfy-cfg-maxdoc").value = maxDocuments();
@@ -2545,6 +2582,8 @@ async function saveSettings() {
     max_tokens: Math.max(256, Math.min(32768, Math.round(Number(document.getElementById("tchat_comfy-cfg-maxtok").value) || DEFAULT_MAX_TOKENS))),
     disable_thinking: document.getElementById("tchat_comfy-cfg-nothink").checked,
     h3_duration: clampDuration(document.getElementById("tchat_comfy-cfg-h3dur").value, "h3"),
+    seed_mode: document.getElementById("tchat_comfy-cfg-seedmode").value === "fixed" ? "fixed" : "randomize",
+    seed: clampSeed(document.getElementById("tchat_comfy-cfg-seed").value),
     music_duration: clampDuration(document.getElementById("tchat_comfy-cfg-musicdur").value, "music"),
     max_images: Math.max(1, Math.min(64, Math.round(Number(document.getElementById("tchat_comfy-cfg-maximg").value) || MAX_IMAGES))),
     max_documents: Math.max(1, Math.min(30, Math.round(Number(document.getElementById("tchat_comfy-cfg-maxdoc").value) || MAX_DOCUMENTS))),
@@ -6131,6 +6170,21 @@ async function refreshServerDuration() {
   updateChatDurationField();
 }
 
+// Follow the seed saved by the server when Tchat Comfy Prompt ran in random mode.
+async function refreshServerSeed() {
+  try {
+    const response = await api.fetchApi("/tchat_comfy/seed", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    const seed = clampSeed(data.seed);
+    if (state.config) state.config.seed = seed;
+    const cfgInput = document.getElementById("tchat_comfy-cfg-seed");
+    if (cfgInput) cfgInput.value = seed;
+  } catch {
+    /* keep the current seed */
+  }
+}
+
 function bindDurationNode(node) {
   const type = node?.type || node?.comfyClass;
   const kind = type === "TchatComfyInput" ? "h3" : type === MUSIC_NODE_TYPE ? "music" : "";
@@ -6175,6 +6229,7 @@ app.registerExtension({
       if (!state.repeat?.busy) setStatus(t("promptDone"));
       // The node sends the duration it really ran with (also when it comes from a linked node).
       void refreshServerDuration();
+      void refreshServerSeed();
       if (state.repeat?.busy) {
         state.repeat.pending = true;
         state.voiceRun = false;
