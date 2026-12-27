@@ -994,6 +994,8 @@ const state = {
   saveChain: Promise.resolve(),
   h3Stamp: 0,
   inputStamp: 0,
+  inputCaptureStamp: 0,
+  inputSig: "",
   whisperInfo: null,
   pendingAudios: [],
   h3HasVideo: false,
@@ -4277,6 +4279,105 @@ function readTchatInputItems() {
   return items;
 }
 
+function subgraphDefFor(node, graph) {
+  if (!node || typeof node !== "object") return null;
+  const subgraphs = [
+    ...(graph?.definitions?.subgraphs || []),
+    ...(app?.graph?.definitions?.subgraphs || []),
+  ];
+  return (
+    node.subgraph ||
+    subgraphs.find((item) => item && String(item.id) === String(node.type || "")) ||
+    null
+  );
+}
+
+function mediaWidgetText(node) {
+  const chunks = [];
+  for (const widget of node.widgets || []) {
+    const name = String(widget?.name || "");
+    // A seed or its control does not change which media the node gets.
+    if (!name || /seed|control_after_generate/i.test(name)) continue;
+    const value = widget.value;
+    if (value === undefined || value === null || typeof value === "function") continue;
+    if (typeof value === "object") {
+      try {
+        chunks.push(`${name}=${JSON.stringify(value)}`);
+      } catch {
+        // Ignore a widget that cannot be turned into text.
+      }
+      continue;
+    }
+    chunks.push(`${name}=${String(value)}`);
+  }
+  if (!chunks.length && Array.isArray(node.widgets_values)) {
+    const values = node.widgets_values.map((value) => {
+      if (value === undefined || value === null) return "";
+      if (typeof value === "object") {
+        try {
+          return JSON.stringify(value);
+        } catch {
+          return "";
+        }
+      }
+      return String(value);
+    });
+    chunks.push(`values=${values.join(",")}`);
+  }
+  return chunks.join(";");
+}
+
+function collectMediaUpstream(graph, node, parts, seen) {
+  // Walk what feeds the Tchat Comfy Input node: node types, modes and widget values.
+  // Any change here means the media kept by the last run is out of date.
+  if (!node || seen.has(node)) return;
+  seen.add(node);
+  const type = node.type || node.comfyClass || "";
+  parts.push(`${node.id}:${type}:${nodeMode(node)}:${mediaWidgetText(node)}`);
+  const def = subgraphDefFor(node, graph);
+  if (def) {
+    // A subgraph hides its nodes: keep their types, modes and widgets too.
+    for (const inner of def._nodes || def.nodes || []) {
+      const innerType = inner.type || inner.comfyClass || "";
+      parts.push(`sub:${inner.id}:${innerType}:${nodeMode(inner)}:${mediaWidgetText(inner)}`);
+    }
+  }
+  for (const input of node.inputs || []) {
+    if (!input || input.link == null) continue;
+    const link = graphLink(graph, input.link);
+    if (!link) continue;
+    parts.push(`in:${input.name}<-${link.origin_id}:${link.origin_slot}`);
+    collectMediaUpstream(graph, graphNodeById(graph, link.origin_id), parts, seen);
+  }
+}
+
+function tchatInputGraphSignature() {
+  // Text that describes the graph around every Tchat Comfy Input node.
+  const graph = app.graph;
+  const nodes = graph?._nodes || graph?.nodes || [];
+  const parts = [];
+  const seen = new Set();
+  for (const node of nodes) {
+    if ((node?.type || node?.comfyClass) !== "TchatComfyInput") continue;
+    collectMediaUpstream(graph, node, parts, seen);
+  }
+  return parts.sort().join("|");
+}
+
+async function refreshInputCapture(signature) {
+  // Remember which graph gave the media the Tchat Comfy Input node really got.
+  try {
+    const response = await api.fetchApi("/tchat_comfy/input_media", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!data || !data.stamp || data.stamp === state.inputCaptureStamp) return;
+    state.inputCaptureStamp = data.stamp;
+    state.inputSig = signature;
+  } catch {
+    // Keep the previous capture.
+  }
+}
+
 async function fetchH3MediaPayload(kind) {
   try {
     let url;
@@ -4293,7 +4394,11 @@ async function fetchH3MediaPayload(kind) {
           }
         : { cache: "no-store" };
     } else {
-      const items = readTchatInputItems();
+      // After a run on this same graph, send the media the node really got
+      // (subgraphs and processing nodes applied), not the raw Load Image file.
+      const signature = tchatInputGraphSignature();
+      const captured = signature !== "" && state.inputSig === signature;
+      const items = captured ? [] : readTchatInputItems();
       url = "/tchat_comfy/input_media";
       options = items.length
         ? {
@@ -6262,6 +6367,8 @@ app.registerExtension({
       // The node sends the duration it really ran with (also when it comes from a linked node).
       void refreshServerDuration();
       void refreshServerSeed();
+      // The Tchat Comfy Input node kept the media it really got: tie it to this graph.
+      void refreshInputCapture(tchatInputGraphSignature());
       if (state.repeat?.busy) {
         state.repeat.pending = true;
         state.voiceRun = false;
