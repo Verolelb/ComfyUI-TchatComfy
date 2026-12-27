@@ -996,6 +996,7 @@ const state = {
   inputStamp: 0,
   inputCaptureStamp: 0,
   inputSig: "",
+  runSig: "",
   whisperInfo: null,
   pendingAudios: [],
   h3HasVideo: false,
@@ -6350,6 +6351,8 @@ app.registerExtension({
     renderMessages();
     void checkFirstRun();
     api.addEventListener("execution_start", () => {
+      // Graph of the run start: the run uses this graph, even if it is edited during the run.
+      state.runSig = tchatInputGraphSignature();
       if (state.config?.auto_mic_after_run === true && state.voiceRun === true && !state.recording) {
         // Warm the mic and the transcription model during the run.
         void prepareMic()
@@ -6367,8 +6370,9 @@ app.registerExtension({
       // The node sends the duration it really ran with (also when it comes from a linked node).
       void refreshServerDuration();
       void refreshServerSeed();
-      // The Tchat Comfy Input node kept the media it really got: tie it to this graph.
-      void refreshInputCapture(tchatInputGraphSignature());
+      // The Tchat Comfy Input node kept the media it really got: tie it to the graph of the run start.
+      void refreshInputCapture(state.runSig || tchatInputGraphSignature());
+      state.runSig = "";
       if (state.repeat?.busy) {
         state.repeat.pending = true;
         state.voiceRun = false;
