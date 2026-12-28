@@ -47,6 +47,7 @@ const I18N = {
     h3InputHint:
       "Ajoute au message les médias sortis de Fantastic H3 (Prompt Builder ou Media Loader) : images, quelques images fixes des vidéos, et audio transcrit en texte.",
     h3Attaching: "Récupération des médias du workflow…",
+    h3Preparing: "Préparation des médias du graphe (traitement en cours)…",
     tchatInput: "Node d'entrée de Tchat Comfy (images, vidéos, sons du workflow)",
     tchatAsk: "Utiliser la node d'entrée de Tchat Comfy :",
     tchatInputHint:
@@ -485,6 +486,7 @@ const I18N = {
     h3InputHint:
       "Adds the media coming out of Fantastic H3 (Prompt Builder or Media Loader) to the message: images, a few still frames of videos, and audio transcribed to text.",
     h3Attaching: "Fetching workflow media…",
+    h3Preparing: "Preparing graph media (processing)…",
     tchatInput: "Tchat Comfy Input node (pictures, videos, sounds from the workflow)",
     tchatAsk: "Use the Tchat Comfy input node:",
     tchatInputHint:
@@ -997,6 +999,7 @@ const state = {
   inputCaptureStamp: 0,
   inputSig: "",
   runSig: "",
+  mediaPrepId: "",
   whisperInfo: null,
   pendingAudios: [],
   h3HasVideo: false,
@@ -4379,6 +4382,135 @@ async function refreshInputCapture(signature) {
   }
 }
 
+// Node types that only read or pass a file: the panel sends their file itself.
+const TCHAT_PASSTHROUGH_NODES = new Set([
+  "LoadImage",
+  "LoadVideo",
+  "VHS_LoadVideo",
+  "LoadAudio",
+  "VHS_LoadAudio",
+  "VideoTrim",
+  "GetVideoComponents",
+  "ImageScale",
+  "ImageScaleBy",
+  "ImageScaleToTotalPixels",
+  "JWImageResize",
+  "JWImageResizeByShorterSide",
+  "JWImageResizeByLongerSide",
+]);
+
+function upstreamHasProcessing(graph, node, visited) {
+  // True when an active node upstream changes the media (subgraph, background removal...).
+  if (!node || visited.has(node)) return false;
+  visited.add(node);
+  if (nodeBypassed(node)) {
+    // A bypassed node passes its input through: keep looking upstream.
+    for (const input of node.inputs || []) {
+      if (!input || input.link == null) continue;
+      const link = graphLink(graph, input.link);
+      if (link && upstreamHasProcessing(graph, graphNodeById(graph, link.origin_id), visited)) return true;
+    }
+    return false;
+  }
+  if (nodeMuted(node)) return false;
+  const type = String(node.type || node.comfyClass || "");
+  if (!TCHAT_PASSTHROUGH_NODES.has(type)) return true;
+  for (const input of node.inputs || []) {
+    if (!input || input.link == null) continue;
+    const link = graphLink(graph, input.link);
+    if (link && upstreamHasProcessing(graph, graphNodeById(graph, link.origin_id), visited)) return true;
+  }
+  return false;
+}
+
+function tchatInputNeedsProcessing() {
+  // True when a media input of Tchat Comfy Input goes through a node that transforms it.
+  const graph = app.graph;
+  const nodes = graph?._nodes || graph?.nodes || [];
+  for (const node of nodes) {
+    if ((node?.type || node?.comfyClass) !== "TchatComfyInput" || nodeDisabled(node)) continue;
+    for (const input of node.inputs || []) {
+      if (!input || input.link == null) continue;
+      const link = graphLink(graph, input.link);
+      if (!link) continue;
+      const origin = graphNodeById(graph, link.origin_id);
+      if (!origin || !loaderSource(graph, origin, new Set())) continue;
+      if (upstreamHasProcessing(graph, origin, new Set())) return true;
+    }
+  }
+  return false;
+}
+
+function isMediaPrepEvent(event) {
+  // Events of the partial run that prepares the Tchat Comfy Input media.
+  if (!state.mediaPrepId) return false;
+  const id = event?.detail?.prompt_id;
+  return !id || id === state.mediaPrepId;
+}
+
+async function prepareTchatInputMedia() {
+  // Run only the nodes upstream of Tchat Comfy Input (no H3 generation), so the
+  // subgraphs and processing nodes apply before the message is sent.
+  if (state.mediaPrepId) return false;
+  try {
+    const queue = await (await api.fetchApi("/queue", { cache: "no-store" })).json();
+    if ((queue?.queue_running?.length || 0) > 0 || (queue?.queue_pending?.length || 0) > 0) return false;
+  } catch {
+    return false;
+  }
+  let output = null;
+  try {
+    output = (await app.graphToPrompt())?.output || null;
+  } catch {
+    return false;
+  }
+  if (!output) return false;
+  const targets = Object.keys(output).filter((id) => output[id]?.class_type === "TchatComfyInput");
+  if (!targets.length) return false;
+  let promptId = "";
+  try {
+    const response = await api.fetchApi("/prompt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: api.clientId || "",
+        prompt: output,
+        partial_execution_targets: targets,
+      }),
+    });
+    if (!response.ok) return false;
+    const data = await response.json();
+    promptId = data?.prompt_id || "";
+  } catch {
+    return false;
+  }
+  if (!promptId) return false;
+  state.mediaPrepId = promptId;
+  let done = false;
+  const deadline = Date.now() + 180000;
+  try {
+    while (Date.now() < deadline && state.mediaPrepId === promptId) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      try {
+        const history = await (
+          await api.fetchApi(`/history/${encodeURIComponent(promptId)}`, { cache: "no-store" })
+        ).json();
+        const entry = history?.[promptId];
+        if (!entry) continue;
+        done = entry?.status?.status_str === "success";
+        break;
+      } catch {
+        // Keep waiting for the end of the partial run.
+      }
+    }
+  } finally {
+    if (state.mediaPrepId === promptId) state.mediaPrepId = "";
+  }
+  if (!done) return false;
+  await refreshInputCapture(tchatInputGraphSignature());
+  return true;
+}
+
 async function fetchH3MediaPayload(kind) {
   try {
     let url;
@@ -4398,7 +4530,14 @@ async function fetchH3MediaPayload(kind) {
       // After a run on this same graph, send the media the node really got
       // (subgraphs and processing nodes applied), not the raw Load Image file.
       const signature = tchatInputGraphSignature();
-      const captured = signature !== "" && state.inputSig === signature;
+      let captured = signature !== "" && state.inputSig === signature;
+      if (!captured && signature !== "" && tchatInputNeedsProcessing()) {
+        // A processing node (subgraph, background removal...) changes the media:
+        // run its chain only, so the panel sends the real result, not the raw file.
+        setStatus(t("h3Preparing"));
+        await prepareTchatInputMedia();
+        captured = state.inputSig === signature;
+      }
       const items = captured ? [] : readTchatInputItems();
       url = "/tchat_comfy/input_media";
       options = items.length
@@ -6350,7 +6489,8 @@ app.registerExtension({
     state.els.panel.classList.add("tchat_comfy-hidden");
     renderMessages();
     void checkFirstRun();
-    api.addEventListener("execution_start", () => {
+    api.addEventListener("execution_start", (event) => {
+      if (isMediaPrepEvent(event)) return;
       // Graph of the run start: the run uses this graph, even if it is edited during the run.
       state.runSig = tchatInputGraphSignature();
       if (state.config?.auto_mic_after_run === true && state.voiceRun === true && !state.recording) {
@@ -6365,7 +6505,8 @@ app.registerExtension({
         releasePreparedMic();
       }
     });
-    api.addEventListener("execution_success", () => {
+    api.addEventListener("execution_success", (event) => {
+      if (isMediaPrepEvent(event)) return;
       if (!state.repeat?.busy) setStatus(t("promptDone"));
       // The node sends the duration it really ran with (also when it comes from a linked node).
       void refreshServerDuration();
@@ -6387,7 +6528,8 @@ app.registerExtension({
         releasePreparedMic();
       }
     });
-    api.addEventListener("execution_error", () => {
+    api.addEventListener("execution_error", (event) => {
+      if (isMediaPrepEvent(event)) return;
       if (!state.repeat?.busy) setStatus(t("promptFailed"));
       state.voiceRun = false;
       stopRepeat(t("repeatFailed"));
