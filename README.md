@@ -1,6 +1,6 @@
 # ComfyUI-TchatComfy
 
-[![☕ Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-PayPal-ffdd00?logo=paypal&logoColor=003087)](https://paypal.me/NicolasDEROUSSEAUX)
+[![☕ Buy me a Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20Ko--fi-72a4f2?logo=kofi&logoColor=white)](https://ko-fi.com/Y1S32DARR7)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 [Français](README.fr.md) · **English**

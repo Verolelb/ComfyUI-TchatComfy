@@ -203,7 +203,7 @@ const I18N = {
     noteAudioLabel: "Audio {0}",
     runTitle: "Envoyer le texte dans la node Tchat Comfy Prompt et lancer le workflow",
     stopTitle: "Arrêter la génération ou le workflow en cours",
-    coffeeTitle: "Soutenir le projet avec PayPal",
+    coffeeTitle: "Soutenir le projet sur Ko-fi",
     send: "Envoyer",
     stop: "Stop",
     serverUrl: "Serveur (OpenAI compatible)",
@@ -644,7 +644,7 @@ const I18N = {
     noteAudioLabel: "Audio {0}",
     runTitle: "Send the text into the Tchat Comfy Prompt node and run the workflow",
     stopTitle: "Stop the current generation or workflow",
-    coffeeTitle: "Support the project with PayPal",
+    coffeeTitle: "Support the project on Ko-fi",
     send: "Send",
     stop: "Stop",
     serverUrl: "Server (OpenAI compatible)",
@@ -1180,7 +1180,7 @@ function buildPanel() {
         <button type="button" class="tchat_comfy-icon-btn" id="tchat_comfy-update" data-i18n-title="updateCheckTitle">↻</button>
         <a class="tchat_comfy-btn tchat_comfy-run tchat_comfy-hidden" id="tchat_comfy-update-link" href="https://github.com/Verolelb/ComfyUI-TchatComfy" target="_blank" rel="noopener noreferrer" data-i18n="updateAvailable" data-i18n-title="updateAvailableTitle">Mise à jour disponible</a>
         <span class="tchat_comfy-spacer"></span>
-        <a class="tchat_comfy-btn tchat_comfy-coffee" id="tchat_comfy-coffee" href="https://paypal.me/NicolasDEROUSSEAUX" target="_blank" rel="noopener noreferrer" data-i18n-title="coffeeTitle">☕ Buy me a coffee</a>
+        <a class="tchat_comfy-btn tchat_comfy-coffee" id="tchat_comfy-coffee" href="https://ko-fi.com/Y1S32DARR7" target="_blank" rel="noopener noreferrer" data-i18n-title="coffeeTitle" style="border-color:#72a4f2;color:#72a4f2;">☕ Buy me a Ko-fi</a>
         <button type="button" class="tchat_comfy-btn tchat_comfy-stop" id="tchat_comfy-stop" data-i18n-title="stopTitle">⏹</button>
         <button type="button" class="tchat_comfy-btn tchat_comfy-run" id="tchat_comfy-run" data-i18n-title="runTitle">⚡ Run</button>
         <button type="button" class="tchat_comfy-btn tchat_comfy-send" id="tchat_comfy-send" data-i18n="send">Envoyer</button>
