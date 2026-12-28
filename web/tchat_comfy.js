@@ -1123,7 +1123,7 @@ function buildPanel() {
         <span data-i18n="tchatAsk">Utiliser la node d'entrée de Tchat Comfy :</span>
         <span class="tchat_comfy-fantastic-state" id="tchat_comfy-input-state">non</span>
       </label>
-      <label class="tchat_comfy-fantastic-toggle" data-i18n-title="tchatVideoFramesHint">
+      <label class="tchat_comfy-fantastic-toggle" id="tchat_comfy-input-frames-toggle" data-i18n-title="tchatVideoFramesHint">
         <input type="checkbox" id="tchat_comfy-input-frames-top">
         <span data-i18n="tchatVideoFramesAsk">Envoyer les images de la vidéo :</span>
         <span class="tchat_comfy-fantastic-state" id="tchat_comfy-input-frames-state">oui</span>
@@ -2518,6 +2518,9 @@ function syncProfileRow() {
   // Sound options only belong to the MiniMax H3 reference video profile.
   const omniRow = document.getElementById("tchat_comfy-omni-row");
   if (omniRow) omniRow.classList.toggle("tchat_comfy-hidden", profile !== "video_ref");
+  // The video frame checkbox only belongs to the MiniMax H3 reference video profile.
+  const inputFrames = document.getElementById("tchat_comfy-input-frames-toggle");
+  if (inputFrames) inputFrames.classList.toggle("tchat_comfy-hidden", profile !== "video_ref");
   updateChatDurationField();
   renderPromptSelect();
 }
@@ -4606,7 +4609,9 @@ async function attachH3Media() {
   let nodeData = null;
   if (state.config?.tchat_input === true) {
     nodeData = await fetchH3MediaPayload("input");
-    if (nodeData && state.config?.tchat_input_frames === false) nodeData = withoutVideoFrames(nodeData);
+    if (nodeData && state.config?.tchat_input_frames === false && activeProfile() === "video_ref") {
+      nodeData = withoutVideoFrames(nodeData);
+    }
     if (nodeData && !nodeData.stamp) nodeData = null;
     if (nodeData) {
       // The stamp of this source is a hash of the wired files: it stays the same
