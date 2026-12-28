@@ -111,6 +111,7 @@ CONFIG_DEFAULTS = {
     "web_enabled": False,
     "h3_input": False,
     "tchat_input": False,
+    "tchat_input_frames": True,
     "omni_model": "",
     "omni_audio": False,
     "transcribe_audio": False,

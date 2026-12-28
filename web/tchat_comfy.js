@@ -52,6 +52,9 @@ const I18N = {
     tchatAsk: "Utiliser la node d'entrée de Tchat Comfy :",
     tchatInputHint:
       "Ajoute au message les médias branchés sur la node Tchat Comfy Input : images de référence, images fixes des vidéos et sons. Le panneau lit les fichiers du graphe à l'envoi, même à travers les nodes de redimensionnement, de découpage ou Get Video Components.",
+    tchatVideoFramesAsk: "Envoyer les images de la vidéo :",
+    tchatVideoFramesHint:
+      "Oui : le message reçoit quelques images fixes de chaque vidéo branchée sur la node Tchat Comfy Input. Non : ces images ne sont pas envoyées ; les images de référence et le son partent encore, et le modèle de référence du graphe travaille la vidéo.",
     fantasticAsk: "Utiliser Fantastic :",
     fantasticYes: "oui",
     fantasticNo: "non",
@@ -491,6 +494,9 @@ const I18N = {
     tchatAsk: "Use the Tchat Comfy input node:",
     tchatInputHint:
       "Adds to the message the media wired into the Tchat Comfy Input node: reference pictures, still frames of the videos and sounds. The panel reads the graph files at send time, even through resize, trim or Get Video Components nodes.",
+    tchatVideoFramesAsk: "Send the video frames:",
+    tchatVideoFramesHint:
+      "Yes: the message gets a few still frames of each video wired into the Tchat Comfy Input node. No: these frames are not sent; reference pictures and sound still go, and the reference model in the graph works the video.",
     fantasticAsk: "Use Fantastic:",
     fantasticYes: "yes",
     fantasticNo: "no",
@@ -1111,11 +1117,16 @@ function buildPanel() {
     <div class="tchat_comfy-model-row tchat_comfy-prompt-row" id="tchat_comfy-prompt-row">
       <select id="tchat_comfy-prompt-select" data-i18n-title="promptSelectTitle"></select>
     </div>
-    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-input-row" data-i18n-title="tchatInputHint">
+    <div class="tchat_comfy-fantastic-row" id="tchat_comfy-input-row" data-i18n-title="tchatInputHint" style="flex-wrap:wrap;">
       <label class="tchat_comfy-fantastic-toggle">
         <input type="checkbox" id="tchat_comfy-input-top">
         <span data-i18n="tchatAsk">Utiliser la node d'entrée de Tchat Comfy :</span>
         <span class="tchat_comfy-fantastic-state" id="tchat_comfy-input-state">non</span>
+      </label>
+      <label class="tchat_comfy-fantastic-toggle" data-i18n-title="tchatVideoFramesHint">
+        <input type="checkbox" id="tchat_comfy-input-frames-top">
+        <span data-i18n="tchatVideoFramesAsk">Envoyer les images de la vidéo :</span>
+        <span class="tchat_comfy-fantastic-state" id="tchat_comfy-input-frames-state">oui</span>
       </label>
     </div>
     <div class="tchat_comfy-fantastic-row" id="tchat_comfy-omni-row">
@@ -1813,6 +1824,13 @@ function bindEvents() {
     syncH3Checkboxes();
     if (state.config) void saveConfig({ tchat_input: enabled });
   });
+  const topInputFrames = document.getElementById("tchat_comfy-input-frames-top");
+  topInputFrames?.addEventListener("change", () => {
+    const enabled = topInputFrames.checked;
+    if (state.config) state.config.tchat_input_frames = enabled;
+    syncH3Checkboxes();
+    if (state.config) void saveConfig({ tchat_input_frames: enabled });
+  });
   const topTranscribe = document.getElementById("tchat_comfy-transcribe-top");
   topTranscribe?.addEventListener("change", () => {
     const enabled = topTranscribe.checked;
@@ -2230,6 +2248,14 @@ function syncH3Checkboxes() {
   }
   const inputRow = document.getElementById("tchat_comfy-input-row");
   if (inputRow) inputRow.classList.toggle("tchat_comfy-fantastic-active", inputEnabled);
+  const inputFramesEnabled = state.config?.tchat_input_frames !== false;
+  const inputFramesTop = document.getElementById("tchat_comfy-input-frames-top");
+  if (inputFramesTop) inputFramesTop.checked = inputFramesEnabled;
+  const inputFramesState = document.getElementById("tchat_comfy-input-frames-state");
+  if (inputFramesState) {
+    inputFramesState.textContent = t(inputFramesEnabled ? "fantasticYes" : "fantasticNo");
+    inputFramesState.classList.toggle("tchat_comfy-fantastic-on", inputFramesEnabled);
+  }
   const transcribeEnabled = state.config?.transcribe_audio === true;
   const transcribeTop = document.getElementById("tchat_comfy-transcribe-top");
   if (transcribeTop) transcribeTop.checked = transcribeEnabled;
@@ -4556,11 +4582,31 @@ async function fetchH3MediaPayload(kind) {
   }
 }
 
+function withoutVideoFrames(data) {
+  // Drop the still frames of the videos, keeping reference pictures and sound.
+  if (!data || !Array.isArray(data.images)) return data;
+  const layout = data.layout && typeof data.layout === "object" ? data.layout : null;
+  const videos = Array.isArray(layout?.videos) ? layout.videos : [];
+  let frames = 0;
+  for (const video of videos) frames += Math.max(0, Number(video?.frames) || 0);
+  if (frames <= 0) return data;
+  const kept = data.images.slice(0, Math.max(0, data.images.length - frames));
+  return {
+    ...data,
+    images: kept,
+    layout: {
+      ...layout,
+      videos: videos.map((video) => ({ ...video, frames: 0 })),
+    },
+  };
+}
+
 async function attachH3Media() {
   const sources = [];
   let nodeData = null;
   if (state.config?.tchat_input === true) {
     nodeData = await fetchH3MediaPayload("input");
+    if (nodeData && state.config?.tchat_input_frames === false) nodeData = withoutVideoFrames(nodeData);
     if (nodeData && !nodeData.stamp) nodeData = null;
     if (nodeData) {
       // The stamp of this source is a hash of the wired files: it stays the same
