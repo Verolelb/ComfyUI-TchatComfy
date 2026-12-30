@@ -3,3 +3,4 @@ __pycache__/
 _comfy_test.log
 launcher/*.ini.bak
 launcher/llama-prism/
+launcher/llama-mainline/

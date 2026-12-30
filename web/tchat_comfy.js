@@ -165,16 +165,16 @@ const I18N = {
     setupHfDownload: "Télécharger la sélection",
     setupOpenBtn: "⬇ Télécharger un modèle…",
     setupLoadFailed: "Réglages de modèles indisponibles : {0}",
-    setupLlamaTitle: "Serveur de modèles (llama.cpp PrismML)",
+    setupLlamaTitle: "Serveur de modèles (llama.cpp)",
     setupLlamaMissing:
-      "llama.cpp PrismML n'est pas installé. C'est le fork qui fait tourner Bonsai PQ2_0, PTQ1_0 et le décodage MTP ; sans lui, « Start Server » ne peut pas démarrer : installe-le ici.",
+      "Le moteur llama.cpp n'est pas encore installé. Tchat Comfy installe tout seul le moteur dont chaque modèle a besoin : le fork PrismML pour Bonsai (PQ2_0, PTQ1_0, MTP) et llama.cpp officiel pour les autres, Muse Glimmer 1.5 compris. Tu peux aussi l'installer ici.",
     setupLlamaInstalled: "llama.cpp PrismML est installé.",
-    setupLlamaBuild: "Version de llama.cpp PrismML",
+    setupLlamaBuild: "Version de llama.cpp",
     setupLlamaBuildCuda: "CUDA 12.4 (NVIDIA)",
     setupLlamaBuildVulkan: "Vulkan (AMD, Intel, autre)",
     setupLlamaBuildCpu: "CPU (sans GPU)",
-    setupLlamaInstall: "Installer llama.cpp PrismML",
-    setupLlamaInstalling: "Installation de llama.cpp PrismML…",
+    setupLlamaInstall: "Installer llama.cpp",
+    setupLlamaInstalling: "Installation de llama.cpp…",
     serverNoAnswer:
       "Le serveur a été lancé mais ne répond pas encore. Regarde la fenêtre « Serveur LLM » : un message d'erreur y est peut-être affiché.",
     setupIntro:
@@ -607,16 +607,16 @@ const I18N = {
     setupHfDownload: "Download the selection",
     setupOpenBtn: "⬇ Download a model…",
     setupLoadFailed: "Model setup unavailable: {0}",
-    setupLlamaTitle: "Model server (llama.cpp PrismML)",
+    setupLlamaTitle: "Model server (llama.cpp)",
     setupLlamaMissing:
-      "llama.cpp PrismML is not installed. It is the fork that runs Bonsai PQ2_0, PTQ1_0 and MTP decoding; without it, Start Server cannot run: install it here.",
+      "The llama.cpp runtime is not installed yet. Tchat Comfy installs on its own the one each model needs: the PrismML fork for Bonsai (PQ2_0, PTQ1_0, MTP) and official llama.cpp for the others, Muse Glimmer 1.5 included. You can also install it here.",
     setupLlamaInstalled: "llama.cpp PrismML is installed.",
-    setupLlamaBuild: "llama.cpp PrismML build",
+    setupLlamaBuild: "llama.cpp build",
     setupLlamaBuildCuda: "CUDA 12.4 (NVIDIA)",
     setupLlamaBuildVulkan: "Vulkan (AMD, Intel, other)",
     setupLlamaBuildCpu: "CPU (no GPU)",
-    setupLlamaInstall: "Install llama.cpp PrismML",
-    setupLlamaInstalling: "Installing llama.cpp PrismML…",
+    setupLlamaInstall: "Install llama.cpp",
+    setupLlamaInstalling: "Installing llama.cpp…",
     serverNoAnswer:
       "The server was started but does not answer yet. Check the « Serveur LLM » window: an error message may be shown there.",
     setupIntro:

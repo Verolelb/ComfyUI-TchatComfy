@@ -1,15 +1,19 @@
 @echo off
 title Serveur LLM - Tchat Comfy - mode routeur
 
-rem llama.cpp is bundled in launcher\llama-prism (portable). Change BIN_DIR if
-rem it lives somewhere else.
+rem llama.cpp runtime: the panel hands over TCHAT_COMFY_RUNTIME, one folder per runtime.
+rem   prism    -> launcher\llama-prism    (PrismML fork: Bonsai PQ2_0 / PTQ1_0, MTP head)
+rem   mainline -> launcher\llama-mainline (official llama.cpp: new models and vision projectors)
 set "HERE=%~dp0"
-set "BIN_DIR=%HERE%llama-prism"
+set "RUNTIME=%TCHAT_COMFY_RUNTIME%"
+if not defined RUNTIME set "RUNTIME=prism"
+if /i not "%RUNTIME%"=="mainline" set "RUNTIME=prism"
+set "BIN_DIR=%HERE%llama-%RUNTIME%"
 set "PRESET=%HERE%tchat_comfy.ini"
 
 if not exist "%BIN_DIR%\llama-server.exe" (
   echo llama-server.exe was not found in "%BIN_DIR%".
-  echo Open the Tchat Comfy panel, click "Download a model...", then "Install llama.cpp".
+  echo Open the Tchat Comfy panel: it installs the right llama.cpp automatically for each model.
   echo.
   pause
   exit /b 1

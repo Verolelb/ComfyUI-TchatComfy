@@ -12,6 +12,7 @@ import os
 import re
 import hashlib
 import shutil
+import struct
 import subprocess
 import tempfile
 import sys
@@ -992,8 +993,7 @@ _UI_TEXT = {
         "delete_busy": "Un téléchargement est en cours : attends la fin avant de supprimer un modèle.",
         "delete_failed": "Suppression impossible : {error}",
         "launch_no_llama": (
-            "llama.cpp PrismML n'est pas installé dans launcher/llama-prism : clique sur « Installer llama.cpp PrismML » "
-            "dans l'écran Premiers pas (bouton Télécharger un modèle)."
+            "Le moteur llama.cpp nécessaire à ce modèle n'est pas installé et son installation automatique a échoué : {error}"
         ),
         "llama_install_failed": "Installation de llama.cpp impossible : {error}",
         "llama_windows_only": "L'installation automatique de llama.cpp n'est disponible que sous Windows.",
@@ -1063,8 +1063,7 @@ _UI_TEXT = {
         "delete_busy": "A download is running: wait for it to end before deleting a model.",
         "delete_failed": "Could not delete: {error}",
         "launch_no_llama": (
-            "llama.cpp PrismML is not installed in launcher/llama-prism: click \"Install llama.cpp PrismML\" "
-            "in the First steps screen (Download a model button)."
+            "The llama.cpp runtime this model needs is not installed and its automatic installation failed: {error}"
         ),
         "llama_install_failed": "Could not install llama.cpp: {error}",
         "llama_windows_only": "Automatic llama.cpp installation is only available on Windows.",
@@ -2479,6 +2478,7 @@ def _ensure_h3_hook():
 
 _LAUNCHED = {}
 _LAUNCHED_LOGS = {}
+_LAUNCHED_RUNTIME = {}
 _SERVER_LOG_LIMIT = 200_000
 
 
@@ -2535,13 +2535,28 @@ async def tchat_comfy_launch(request):
         )
     if not os.path.isfile(path):
         return web.json_response({"error": _ui_text("launch_missing", config, path=path)}, status=400)
-    if os.path.basename(path).lower() == "start_tchatcomfy.bat" and not _llama_installed():
-        return web.json_response({"error": _ui_text("launch_no_llama", config)}, status=400)
+    runtime = ""
+    if os.path.basename(path).lower() == "start_tchatcomfy.bat":
+        runtime = _runtime_for_config_model(config)
+        if not _llama_installed(runtime):
+            if os.name != "nt":
+                return web.json_response({"error": _ui_text("llama_windows_only", config)}, status=400)
+            # The model needs another llama.cpp build: install it without asking.
+            installed = await asyncio.to_thread(_ensure_runtime, runtime, config)
+            if not installed:
+                state = _download_state()
+                return web.json_response(
+                    {"error": _ui_text("launch_no_llama", config, error=state.get("error") or runtime)},
+                    status=400,
+                )
     running = _LAUNCHED.get(path)
     if running is not None and running.poll() is None:
-        return web.json_response({"pid": running.pid, "script": path, "running": True})
+        if not runtime or _LAUNCHED_RUNTIME.get(path) == runtime:
+            return web.json_response({"pid": running.pid, "script": path, "running": True})
+        # The running server was started with another runtime: restart it for this model.
+        _stop_process(running)
     try:
-        process = _start_process(path, config)
+        process = _start_process(path, config, runtime=runtime)
     except web.HTTPInternalServerError as exc:
         return web.json_response({"error": exc.text}, status=500)
     return web.json_response({"pid": process.pid, "script": path, "running": False})
@@ -2609,11 +2624,15 @@ def _presets_in_folder(folder, in_subfolder):
     for name, stem in zip(names, stems):
         short = stem[len(prefix):] if prefix and stem.startswith(prefix) else stem
         short = short.replace("-mtp", " (MTP)").strip(" -")
+        model_path = os.path.join(folder, name)
+        mmproj = projector_for(stem)
         presets.append(
             {
                 "name": short or stem,
-                "model": os.path.join(folder, name),
-                "mmproj": projector_for(stem),
+                "model": model_path,
+                "mmproj": mmproj,
+                # The llama.cpp build this model needs (PrismML fork or official).
+                "runtime": _runtime_for_model(model_path, mmproj),
             }
         )
     return presets
@@ -2674,7 +2693,7 @@ def _write_ini(presets):
     return path
 
 
-def _start_process(path, config):
+def _start_process(path, config, runtime=""):
     flags = 0
     if os.name == "nt":
         # No console window: llama-server writes to a log file shown by the chat's terminal icon.
@@ -2687,6 +2706,8 @@ def _start_process(path, config):
     env["TCHAT_COMFY_CTX"] = str(_nearest_ctx(config.get("ctx_size")))
     # Same for the vision projector: 1 keeps it in system RAM, 0 puts it on the GPU.
     env["TCHAT_COMFY_MMPROJ_OFFLOAD"] = "0" if config.get("mmproj_offload") is False else "1"
+    # Runtime build: the launcher picks launcher/llama-<runtime> (prism or mainline).
+    env["TCHAT_COMFY_RUNTIME"] = runtime or "prism"
     log_path = _server_log_path()
     try:
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
@@ -2721,6 +2742,7 @@ def _start_process(path, config):
     if log_file is not None:
         _LAUNCHED_LOGS[path] = log_file
     _LAUNCHED[path] = process
+    _LAUNCHED_RUNTIME[path] = runtime or "prism"
     _assign_to_job(process)
     return process
 
@@ -3205,6 +3227,31 @@ def _download_worker(jobs, token, folder):
                 patch["omni_model"] = omni
             if patch:
                 save_config(patch)
+            # Install without asking the llama.cpp runtime each new model needs.
+            for preset in presets:
+                runtime = preset.get("runtime") or "mainline"
+                if os.name != "nt" or _llama_installed(runtime):
+                    continue
+                _download_set(
+                    done=False,
+                    error="",
+                    index=0,
+                    count=1,
+                    name="llama.cpp (%s)" % runtime,
+                    file_done=0,
+                    file_total=0,
+                    total_done=0,
+                    total_size=0,
+                )
+                try:
+                    _install_runtime(runtime, _llama_default_build(load_config()))
+                except Exception as exc:  # noqa: BLE001 - reported to the panel
+                    _download_set(
+                        active=False,
+                        done=False,
+                        error=_ui_text("llama_install_failed", load_config(), error=str(exc)),
+                    )
+                    return
         _download_set(active=False, done=True, error="", name="")
     except urllib.error.HTTPError as exc:
         with _DOWNLOAD_LOCK:
@@ -3217,26 +3264,42 @@ def _download_worker(jobs, token, folder):
         _download_set(active=False, done=False, error=_ui_text("download_failed", load_config(), error=str(exc)))
 
 
-_LLAMA_DIR = os.path.join(_NODE_DIR, "launcher", "llama-prism")
-# PrismML fork of llama.cpp: the only runtime for Bonsai PQ2_0 / PTQ1_0 and its MTP draft head.
-_LLAMA_BUILDS = {
-    "cuda": (
-        ("llama-prism-", "-bin-win-cuda-12.4-x64.zip"),
-        ("cudart-", "cudart-llama-bin-win-cuda-12.4-x64.zip"),
-    ),
-    "vulkan": (("llama-prism-", "-bin-win-vulkan-x64.zip"),),
-    "cpu": (("llama-prism-", "-bin-win-cpu-x64.zip"),),
+# Two llama.cpp runtimes share the panel, side by side in launcher/llama-<id>:
+#  - prism: PrismML fork, the only runtime for Bonsai PQ2_0 / PTQ1_0 and its MTP draft head;
+#  - mainline: official llama.cpp, newest architectures and vision projectors
+#    (Muse Glimmer 1.5, for example, needs its muse-glimmer-1.5 projector support).
+_LLAMA_RUNTIMES = {
+    "prism": {
+        "dir": os.path.join(_NODE_DIR, "launcher", "llama-prism"),
+        "repo": "PrismML-Eng/llama.cpp",
+        "label": "PrismML llama.cpp",
+    },
+    "mainline": {
+        "dir": os.path.join(_NODE_DIR, "launcher", "llama-mainline"),
+        "repo": "ggml-org/llama.cpp",
+        "label": "llama.cpp",
+    },
 }
-_LLAMA_RELEASES = "https://api.github.com/repos/PrismML-Eng/llama.cpp/releases?per_page=10"
+_LLAMA_BUILD_SUFFIXES = {
+    "cuda": "-bin-win-cuda-12.4-x64.zip",
+    "vulkan": "-bin-win-vulkan-x64.zip",
+    "cpu": "-bin-win-cpu-x64.zip",
+}
+_CUDART_SUFFIX = "-bin-win-cuda-12.4-x64.zip"
+_GGUF_META_CACHE = {}
 
 
-def _llama_server_path():
+def _llama_dir(runtime):
+    return _LLAMA_RUNTIMES.get(runtime, _LLAMA_RUNTIMES["prism"])["dir"]
+
+
+def _llama_server_path(runtime="prism"):
     name = "llama-server.exe" if os.name == "nt" else "llama-server"
-    return os.path.join(_LLAMA_DIR, name)
+    return os.path.join(_llama_dir(runtime), name)
 
 
-def _llama_installed():
-    return os.path.isfile(_llama_server_path())
+def _llama_installed(runtime="prism"):
+    return os.path.isfile(_llama_server_path(runtime))
 
 
 def _llama_default_build(config):
@@ -3244,11 +3307,125 @@ def _llama_default_build(config):
     return "cuda" if gpu else "vulkan"
 
 
-def _llama_release_assets(build):
-    """Newest PrismML llama.cpp release that holds the Windows zip files for this build."""
-    suffixes = _LLAMA_BUILDS.get(build) or _LLAMA_BUILDS["cpu"]
+def _gguf_meta(path):
+    """Header metadata of a GGUF file: architecture, name, vision projector type."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return {}
+    key = (path, stat.st_mtime_ns, stat.st_size)
+    cached = _GGUF_META_CACHE.get(key)
+    if cached is not None:
+        return cached
+    meta = {}
+    try:
+        with open(path, "rb") as handle:
+            def read(fmt):
+                size = struct.calcsize(fmt)
+                data = handle.read(size)
+                if len(data) != size:
+                    raise EOFError
+                return struct.unpack(fmt, data)
+
+            def string():
+                length = read("<Q")[0]
+                if length > 10_000_000:
+                    raise ValueError("bad GGUF string")
+                return handle.read(length).decode("utf-8", "replace")
+
+            def skip(kind):
+                sizes = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+                if kind in sizes:
+                    handle.seek(sizes[kind], 1)
+                    return
+                if kind == 8:
+                    length = read("<Q")[0]
+                    if length > 10_000_000:
+                        raise ValueError("bad GGUF string")
+                    handle.seek(length, 1)
+                    return
+                if kind == 9:
+                    item, count = read("<IQ")
+                    if item in sizes:
+                        handle.seek(sizes[item] * count, 1)
+                        return
+                    if item == 8:
+                        for _ in range(min(count, 100_000)):
+                            skip(8)
+                        return
+                    raise ValueError("bad GGUF array")
+                raise ValueError("bad GGUF type")
+
+            if handle.read(4) != b"GGUF":
+                raise ValueError("not GGUF")
+            read("<I")
+            _tensors, kv_count = read("<QQ")
+            for _ in range(min(kv_count, 4096)):
+                name = string()
+                kind = read("<I")[0]
+                if kind == 8:
+                    meta[name] = string()
+                else:
+                    skip(kind)
+                if name.startswith("tokenizer."):
+                    break
+    except Exception:  # noqa: BLE001 - a broken header only means "unknown model"
+        meta = {}
+    _GGUF_META_CACHE[key] = meta
+    return meta
+
+
+def _runtime_for_model(model_path, mmproj_path=""):
+    """llama.cpp runtime a GGUF model needs: "prism" or "mainline".
+
+    PrismML fork: Bonsai ternary models (PQ2_0 / PTQ1_0, MTP draft head).
+    Official llama.cpp: everything else, including the newest architectures and
+    vision projectors such as muse-glimmer-1.5 (Muse Glimmer 1.5).
+    """
+    model_path = str(model_path or "")
+    mmproj_path = str(mmproj_path or "")
+    text = (os.path.basename(model_path) + " " + os.path.basename(mmproj_path)).lower()
+    meta = _gguf_meta(model_path) if model_path.lower().endswith(".gguf") else {}
+    arch = str(meta.get("general.architecture") or "").lower()
+    title = str(meta.get("general.name") or "").lower()
+    if mmproj_path.lower().endswith(".gguf"):
+        projector = _gguf_meta(mmproj_path)
+        vision = str(
+            projector.get("clip.vision.projector_type") or projector.get("clip.projector_type") or ""
+        ).lower()
+        if "muse-glimmer" in vision and "1.5" in vision:
+            return "mainline"
+    if arch == "bonsai" or "bonsai" in title:
+        return "prism"
+    for marker in ("bonsai", "ternary", "pq2_0", "ptq1_0", "prism"):
+        if marker in text:
+            return "prism"
+    return "mainline"
+
+
+def _runtime_for_config_model(config, presets=None):
+    """Runtime needed by the model selected in the panel."""
+    try:
+        if presets is None:
+            presets = _scan_presets(_models_folder(config))
+    except Exception:  # noqa: BLE001 - fall back to the setup default
+        presets = []
+    wanted = str(config.get("model") or "").strip()
+    preset = next((item for item in presets if item.get("name") == wanted), None)
+    if preset is None and presets:
+        preset = presets[0]
+    if preset is None:
+        return "prism"
+    return preset.get("runtime") or "mainline"
+
+
+def _llama_release_assets(runtime, build):
+    """Newest release of one llama.cpp repository that holds the Windows zip files for this build."""
+    info = _LLAMA_RUNTIMES.get(runtime) or _LLAMA_RUNTIMES["prism"]
+    suffix = _LLAMA_BUILD_SUFFIXES.get(build) or _LLAMA_BUILD_SUFFIXES["cpu"]
+    url = "https://api.github.com/repos/%s/releases?per_page=10" % info["repo"]
     request = urllib.request.Request(
-        _LLAMA_RELEASES,
+        url,
         headers={"User-Agent": "ComfyUI-TchatComfy", "Accept": "application/vnd.github+json"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
@@ -3259,22 +3436,30 @@ def _llama_release_assets(build):
         assets = {
             str(asset.get("name") or ""): asset
             for asset in release.get("assets") or []
-            if isinstance(asset, dict)
+            if isinstance(asset, dict) and asset.get("name")
         }
         picked = []
-        for prefix, suffix in suffixes:
-            match = next(
+        for name, asset in assets.items():
+            if not name.endswith(suffix):
+                continue
+            if runtime == "prism":
+                if not name.startswith("llama-prism-"):
+                    continue
+            elif not name.startswith("llama-") or name.startswith("llama-prism-"):
+                continue
+            picked.append(asset)
+            break
+        if picked and build == "cuda":
+            cudart = next(
                 (
                     asset
                     for name, asset in assets.items()
-                    if name.startswith(prefix) and name.endswith(suffix)
+                    if name.startswith("cudart-") and name.endswith(_CUDART_SUFFIX)
                 ),
                 None,
             )
-            if match is None:
-                picked = []
-                break
-            picked.append(match)
+            if cudart is not None:
+                picked.append(cudart)
         if picked:
             return str(release.get("tag_name") or ""), picked
     return "", []
@@ -3302,15 +3487,20 @@ def _unpack_zip(archive_path, dest):
         shutil.rmtree(temp, ignore_errors=True)
 
 
-def _llama_install_worker(build):
-    """Download llama.cpp PrismML for Windows and extract it into launcher/llama-prism."""
+def _install_runtime(runtime, build):
+    """Download one llama.cpp runtime and extract it into launcher/llama-<runtime>."""
+    tag, assets = _llama_release_assets(runtime, build)
+    if not assets:
+        raise RuntimeError("no Windows release found for %s (%s)" % (runtime, build))
+    target_dir = _llama_dir(runtime)
+    # A running llama-server keeps its executables and DLLs locked on Windows.
+    for path, process in list(_LAUNCHED.items()):
+        if _LAUNCHED_RUNTIME.get(path) == runtime and process.poll() is None:
+            _stop_process(process)
     temp = tempfile.mkdtemp(prefix="tchat_comfy_llama_")
     try:
-        tag, assets = _llama_release_assets(build)
-        if not assets:
-            raise RuntimeError("no Windows release found for build %s" % build)
         total_size = sum(int(asset.get("size") or 0) for asset in assets)
-        os.makedirs(_LLAMA_DIR, exist_ok=True)
+        os.makedirs(target_dir, exist_ok=True)
         done_before = 0
         for index, asset in enumerate(assets):
             name = str(asset.get("name") or "")
@@ -3318,7 +3508,8 @@ def _llama_install_worker(build):
             wanted = int(asset.get("size") or 0)
             _download_set(
                 index=index,
-                name="%s (%s)" % (name, tag or build),
+                count=len(assets),
+                name="%s (%s)" % (name, tag or runtime),
                 file_done=0,
                 file_total=wanted,
                 total_done=done_before,
@@ -3337,29 +3528,122 @@ def _llama_install_worker(build):
                     handle.write(chunk)
                     done += len(chunk)
                     _download_set(file_done=done, total_done=done_before + done)
-            _unpack_zip(zip_path, _LLAMA_DIR)
+            _unpack_zip(zip_path, target_dir)
             done_before += done
-        _download_set(
-            total_done=total_size or done_before,
-            file_done=0,
-            active=False,
-            done=True,
-            error="",
-            name="",
-        )
+        _download_set(total_done=total_size or done_before, file_done=0)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+
+def _llama_install_worker(runtime, build):
+    try:
+        _install_runtime(runtime, build)
+        _download_set(active=False, done=True, error="", name="")
     except Exception as exc:  # noqa: BLE001 - report any install error to the panel
         _download_set(
             active=False,
             done=False,
             error=_ui_text("llama_install_failed", load_config(), error=str(exc)),
         )
-    finally:
-        shutil.rmtree(temp, ignore_errors=True)
+
+
+def _ensure_runtime(runtime, config):
+    """Install a missing runtime once, waiting for another running download first."""
+    runtime = runtime if runtime in _LLAMA_RUNTIMES else "mainline"
+    if _llama_installed(runtime):
+        return True
+    if os.name != "nt":
+        return False
+    started = False
+    deadline = time.time() + 3600
+    while time.time() < deadline:
+        if _llama_installed(runtime):
+            return True
+        with _DOWNLOAD_LOCK:
+            if not _DOWNLOAD["active"]:
+                _DOWNLOAD.update(
+                    {
+                        "active": True,
+                        "done": False,
+                        "error": "",
+                        "index": 0,
+                        "count": 1,
+                        "name": "llama.cpp (%s)" % runtime,
+                        "file_done": 0,
+                        "file_total": 0,
+                        "total_done": 0,
+                        "total_size": 0,
+                    }
+                )
+                started = True
+                break
+        time.sleep(1.0)
+    if not started:
+        return _llama_installed(runtime)
+    try:
+        _install_runtime(runtime, _llama_default_build(config))
+        ok = _llama_installed(runtime)
+        _download_set(active=False, done=True, error="", name="")
+        return ok
+    except Exception as exc:  # noqa: BLE001 - reported to the panel and to the caller
+        _download_set(
+            active=False,
+            done=False,
+            error=_ui_text("llama_install_failed", config, error=str(exc)),
+        )
+        return False
+
+
+async def _ensure_server_runtime(model, config):
+    """Start or restart the panel's llama-server with the runtime the model needs."""
+    script = str(config.get("launch_script") or "").strip()
+    if not script:
+        return
+    path = _launch_script_path(script)
+    if os.path.basename(path).lower() != "start_tchatcomfy.bat" or not os.path.isfile(path):
+        return
+    runtime = _runtime_for_config_model(config)
+    if not _llama_installed(runtime):
+        if os.name != "nt":
+            return
+        installed = await asyncio.to_thread(_ensure_runtime, runtime, config)
+        if not installed:
+            state = _download_state()
+            raise web.HTTPBadGateway(
+                text=_ui_text("launch_no_llama", config, error=state.get("error") or runtime)
+            )
+    process = _LAUNCHED.get(path)
+    if process is None or process.poll() is not None:
+        # A server started by hand is left alone: the panel does not own it.
+        try:
+            async with ClientSession(timeout=ClientTimeout(total=4)) as probe:
+                await _fetch_models(probe, config["base_url"], config)
+            return
+        except Exception:  # noqa: BLE001 - nothing answers: the panel starts its own server
+            pass
+    elif _LAUNCHED_RUNTIME.get(path) == runtime:
+        return
+    else:
+        # Another llama.cpp build serves the previous model: switch to the right one.
+        _stop_process(process)
+    try:
+        _start_process(path, config, runtime=runtime)
+    except web.HTTPInternalServerError:
+        return
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        await asyncio.sleep(0.5)
+        try:
+            async with ClientSession(timeout=ClientTimeout(total=4)) as probe:
+                await _fetch_models(probe, config["base_url"], config)
+            return
+        except Exception:  # noqa: BLE001 - the server is still starting
+            continue
 
 
 @routes.post("/tchat_comfy/llama/install")
 async def tchat_comfy_llama_install(request):
-    """Install llama.cpp PrismML (Windows zip from GitHub) into launcher/llama-prism."""
+    """Install one llama.cpp runtime (PrismML fork or official llama.cpp)."""
     config = load_config()
     if os.name != "nt":
         return web.json_response({"error": _ui_text("llama_windows_only", config)}, status=400)
@@ -3369,11 +3653,14 @@ async def tchat_comfy_llama_install(request):
         payload = {}
     if not isinstance(payload, dict):
         payload = {}
+    runtime = str(payload.get("runtime") or "").strip().lower()
+    if runtime not in _LLAMA_RUNTIMES:
+        runtime = "prism"
     build = str(payload.get("build") or "").strip().lower()
-    if build not in _LLAMA_BUILDS:
+    if build not in _LLAMA_BUILD_SUFFIXES:
         build = _llama_default_build(config)
-    if _llama_installed():
-        return web.json_response({"installed": True})
+    if _llama_installed(runtime):
+        return web.json_response({"installed": True, "runtime": runtime})
     with _DOWNLOAD_LOCK:
         if _DOWNLOAD["active"]:
             return web.json_response({"error": _ui_text("hf_busy", config)}, status=409)
@@ -3384,15 +3671,15 @@ async def tchat_comfy_llama_install(request):
                 "error": "",
                 "index": 0,
                 "count": 2 if build == "cuda" else 1,
-                "name": "llama.cpp",
+                "name": "llama.cpp (%s)" % runtime,
                 "file_done": 0,
                 "file_total": 0,
                 "total_done": 0,
                 "total_size": 0,
             }
         )
-    threading.Thread(target=_llama_install_worker, args=(build,), daemon=True).start()
-    return web.json_response({"started": True, "build": build})
+    threading.Thread(target=_llama_install_worker, args=(runtime, build), daemon=True).start()
+    return web.json_response({"started": True, "build": build, "runtime": runtime})
 
 
 @routes.get("/tchat_comfy/setup")
@@ -3421,9 +3708,17 @@ async def tchat_comfy_setup(request):
             "gemma": gemma,
             "download": _download_state(),
             "llama": {
-                "installed": _llama_installed(),
+                "installed": _llama_installed("prism"),
                 "build": _llama_default_build(config),
-                "dir": _LLAMA_DIR,
+                "dir": _llama_dir("prism"),
+                "runtimes": {
+                    runtime: {
+                        "installed": _llama_installed(runtime),
+                        "dir": _llama_dir(runtime),
+                        "label": info["label"],
+                    }
+                    for runtime, info in _LLAMA_RUNTIMES.items()
+                },
             },
         }
     )
@@ -3633,11 +3928,16 @@ async def tchat_comfy_scan_models(request):
     pid = None
     if script and payload.get("restart", True) is not False:
         path = _launch_script_path(script)
+        runtime = ""
+        if os.path.basename(path).lower() == "start_tchatcomfy.bat":
+            runtime = _runtime_for_config_model(config, presets)
+            if not _llama_installed(runtime) and os.name == "nt":
+                await asyncio.to_thread(_ensure_runtime, runtime, config)
         running = _LAUNCHED.get(path)
         if running is not None:
             _stop_process(running)
-        if os.path.isfile(path):
-            process = _start_process(path, config)
+        if os.path.isfile(path) and (not runtime or _llama_installed(runtime)):
+            process = _start_process(path, config, runtime=runtime)
             restarted = True
             pid = process.pid
     return web.json_response(
@@ -3685,6 +3985,8 @@ async def tchat_comfy(request):
     web_enabled = bool(config["web_enabled"])
     session = ClientSession(timeout=ClientTimeout(total=None, sock_connect=15, sock_read=600))
     try:
+        # A model that needs another llama.cpp build gets the right server, without asking.
+        await _ensure_server_runtime(str(payload.get("model") or config.get("model") or ""), config)
         model = await _resolve_model(session, base_url, payload.get("model") or config["model"], config)
         profile = _clean_profile(payload.get("profile") if payload.get("profile") is not None else config.get("profile"))
         style = _clean_style(
